@@ -2,6 +2,9 @@ package com.pg.pranfit.ui.playlist
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +21,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,17 +42,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.pg.pranfit.data.remote.model.PlaylistDto
+import com.pg.pranfit.data.spotify.SpotifyConnectionState
+import com.pg.pranfit.data.spotify.SpotifyPlaylistItem
+
+private val SpotifyGreen = Color(0xFF1DB954)
 
 @Composable
 fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+    val spotifyState by viewModel.spotifyConnectionState.collectAsState()
+    val isPlaying by viewModel.isSpotifyPlaying.collectAsState()
+    val currentPlaylistId by viewModel.currentSpotifyPlaylistId.collectAsState()
 
     Column(
         modifier = Modifier
@@ -58,7 +75,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
         ) {
             Column {
                 Text(
-                    text = "Workout Playlists",
+                    text = "Workout Music",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -70,13 +87,44 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 )
             }
             if (!uiState.isLoading) {
-                IconButton(onClick = { viewModel.loadPlaylists() }) {
+                IconButton(onClick = {
+                    when (uiState.selectedSource) {
+                        MusicSource.YOUTUBE_MUSIC -> viewModel.loadYoutubePlaylists()
+                        MusicSource.SPOTIFY -> viewModel.loadSpotifyPlaylists()
+                    }
+                }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh")
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Source toggle chips
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.selectedSource == MusicSource.YOUTUBE_MUSIC,
+                onClick = { viewModel.selectSource(MusicSource.YOUTUBE_MUSIC) },
+                label = { Text("YouTube Music") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFFFF0000).copy(alpha = 0.15f),
+                    selectedLabelColor = Color(0xFFFF0000)
+                )
+            )
+            FilterChip(
+                selected = uiState.selectedSource == MusicSource.SPOTIFY,
+                onClick = { viewModel.selectSource(MusicSource.SPOTIFY) },
+                label = { Text("Spotify") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = SpotifyGreen.copy(alpha = 0.15f),
+                    selectedLabelColor = SpotifyGreen
+                )
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         when {
             uiState.isLoading -> {
@@ -96,22 +144,122 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = { viewModel.loadPlaylists() }) {
+                    TextButton(onClick = {
+                        when (uiState.selectedSource) {
+                            MusicSource.YOUTUBE_MUSIC -> viewModel.loadYoutubePlaylists()
+                            MusicSource.SPOTIFY -> viewModel.loadSpotifyPlaylists()
+                        }
+                    }) {
                         Text("Retry")
                     }
                 }
             }
-            uiState.playlists.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No playlists available yet", style = MaterialTheme.typography.bodyLarge)
-                }
+            uiState.selectedSource == MusicSource.YOUTUBE_MUSIC -> {
+                YouTubeMusicContent(uiState.youtubePlaylists)
             }
-            else -> {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            uiState.selectedSource == MusicSource.SPOTIFY -> {
+                SpotifyContent(
+                    playlists = uiState.spotifyPlaylists,
+                    connectionState = spotifyState,
+                    isPlaying = isPlaying,
+                    currentPlaylistId = currentPlaylistId,
+                    onConnect = { viewModel.connectSpotify() },
+                    onPlay = { viewModel.playSpotifyPlaylist(it) },
+                    onToggle = { viewModel.toggleSpotifyPlayback() },
+                    onStartAuth = {
+                        viewModel.spotifyManager.startAuthFlow()
+                    },
+                    onGetSpotify = {
+                        viewModel.spotifyManager.getSpotifyInstallIntent()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun YouTubeMusicContent(playlists: List<PlaylistDto>) {
+    val context = LocalContext.current
+
+    if (playlists.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No playlists available yet", style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(playlists, key = { it.id }) { playlist ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(uiState.playlists, key = { it.id }) { playlist ->
-                        PlaylistCard(playlist)
+                    val thumbnailUrl = playlist.bestThumbnailUrl()
+                    if (thumbnailUrl.isNotEmpty()) {
+                        AsyncImage(
+                            model = thumbnailUrl,
+                            contentDescription = playlist.title,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = playlist.title ?: "Untitled",
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!playlist.channelTitle.isNullOrEmpty()) {
+                            Text(
+                                text = playlist.channelTitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = {
+                        val ytMusicIntent = Intent(Intent.ACTION_VIEW).apply {
+                            data = Uri.parse("https://music.youtube.com/playlist?list=${playlist.id}")
+                            setPackage("com.google.android.apps.youtube.music")
+                        }
+                        try {
+                            context.startActivity(ytMusicIntent)
+                        } catch (_: Exception) {
+                            val browserIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://music.youtube.com/playlist?list=${playlist.id}")
+                            )
+                            context.startActivity(browserIntent)
+                        }
+                    }) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Open in YouTube Music",
+                            tint = Color(0xFFFF0000)
+                        )
                     }
                 }
             }
@@ -120,12 +268,95 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun PlaylistCard(playlist: PlaylistDto) {
+private fun SpotifyContent(
+    playlists: List<SpotifyPlaylistItem>,
+    connectionState: SpotifyConnectionState,
+    isPlaying: Boolean,
+    currentPlaylistId: String?,
+    onConnect: () -> Unit,
+    onPlay: (String) -> Unit,
+    onToggle: () -> Unit,
+    onStartAuth: () -> Intent,
+    onGetSpotify: () -> Intent
+) {
     val context = LocalContext.current
+
+    when (connectionState) {
+        SpotifyConnectionState.APP_NOT_INSTALLED -> {
+            CenteredAction(
+                message = "Spotify is not installed",
+                buttonText = "Get Spotify",
+                buttonColor = SpotifyGreen,
+                onClick = { context.startActivity(onGetSpotify()) }
+            )
+        }
+        SpotifyConnectionState.NOT_LOGGED_IN -> {
+            CenteredAction(
+                message = "Please log in to Spotify app first",
+                buttonText = "Open Spotify",
+                buttonColor = SpotifyGreen,
+                onClick = {
+                    val launchIntent = context.packageManager
+                        .getLaunchIntentForPackage("com.spotify.music")
+                    launchIntent?.let { context.startActivity(it) }
+                }
+            )
+        }
+        SpotifyConnectionState.DISCONNECTED, SpotifyConnectionState.ERROR -> {
+            CenteredAction(
+                message = if (connectionState == SpotifyConnectionState.ERROR)
+                    "Connection failed. Try again?" else "Connect to play workout music",
+                buttonText = "Connect to Spotify",
+                buttonColor = SpotifyGreen,
+                onClick = onConnect
+            )
+        }
+        SpotifyConnectionState.CONNECTING -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = SpotifyGreen)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("Connecting to Spotify...", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        SpotifyConnectionState.CONNECTED -> {
+            if (playlists.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Loading workout playlists...", style = MaterialTheme.typography.bodyLarge)
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(playlists, key = { it.id }) { playlist ->
+                        SpotifyPlaylistCard(
+                            playlist = playlist,
+                            isCurrentlyPlaying = currentPlaylistId == playlist.id,
+                            isPlaying = isPlaying,
+                            onPlay = { onPlay(playlist.id) },
+                            onToggle = onToggle
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyPlaylistCard(
+    playlist: SpotifyPlaylistItem,
+    isCurrentlyPlaying: Boolean,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onToggle: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = if (isCurrentlyPlaying)
+                SpotifyGreen.copy(alpha = 0.1f)
+            else
+                MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Row(
@@ -134,11 +365,11 @@ private fun PlaylistCard(playlist: PlaylistDto) {
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val thumbnailUrl = playlist.bestThumbnailUrl()
-            if (thumbnailUrl.isNotEmpty()) {
+            val imageUrl = playlist.bestImageUrl()
+            if (imageUrl.isNotEmpty()) {
                 AsyncImage(
-                    model = thumbnailUrl,
-                    contentDescription = playlist.title,
+                    model = imageUrl,
+                    contentDescription = playlist.name,
                     modifier = Modifier
                         .size(64.dp)
                         .clip(RoundedCornerShape(8.dp)),
@@ -149,7 +380,7 @@ private fun PlaylistCard(playlist: PlaylistDto) {
                     Icons.Default.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.secondary
+                    tint = SpotifyGreen
                 )
             }
 
@@ -157,32 +388,64 @@ private fun PlaylistCard(playlist: PlaylistDto) {
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = playlist.title ?: "Untitled",
+                    text = playlist.name,
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (isCurrentlyPlaying) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!playlist.channelTitle.isNullOrEmpty()) {
+                playlist.owner?.displayName?.let { owner ->
                     Text(
-                        text = playlist.channelTitle,
+                        text = owner,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                playlist.tracks?.total?.let { count ->
+                    Text(
+                        text = "$count tracks",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            IconButton(onClick = {
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse("https://www.youtube.com/playlist?list=${playlist.id}")
-                )
-                context.startActivity(intent)
-            }) {
-                Icon(
-                    Icons.Default.PlayArrow,
-                    contentDescription = "Open playlist",
-                    tint = MaterialTheme.colorScheme.secondary
-                )
+            AnimatedVisibility(visible = true, enter = fadeIn(), exit = fadeOut()) {
+                IconButton(onClick = {
+                    if (isCurrentlyPlaying) onToggle() else onPlay()
+                }) {
+                    Icon(
+                        if (isCurrentlyPlaying && isPlaying) Icons.Default.Pause
+                        else Icons.Default.PlayArrow,
+                        contentDescription = if (isCurrentlyPlaying && isPlaying) "Pause" else "Play",
+                        tint = SpotifyGreen
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CenteredAction(
+    message: String,
+    buttonText: String,
+    buttonColor: Color,
+    onClick: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = buttonColor)
+            ) {
+                Text(buttonText, color = Color.White)
             }
         }
     }

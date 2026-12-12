@@ -2,6 +2,7 @@ package com.pg.pranfit.di
 
 import com.pg.pranfit.BuildConfig
 import com.pg.pranfit.data.remote.PranfitApi
+import com.pg.pranfit.data.spotify.SpotifyApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -48,4 +49,14 @@ object NetworkModule {
     @Singleton
     fun providePranfitApi(retrofit: Retrofit): PranfitApi =
         retrofit.create(PranfitApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideSpotifyApi(okHttpClient: OkHttpClient): SpotifyApi =
+        Retrofit.Builder()
+            .baseUrl("https://accounts.spotify.com/")
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(SpotifyApi::class.java)
 }

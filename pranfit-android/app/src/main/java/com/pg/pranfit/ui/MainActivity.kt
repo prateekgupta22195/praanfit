@@ -1,5 +1,6 @@
 package com.pg.pranfit.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.pg.pranfit.data.spotify.SpotifyManager
 import com.pg.pranfit.ui.home.HomeScreen
 import com.pg.pranfit.ui.navigation.PranfitScreen
 import com.pg.pranfit.ui.onboarding.OnboardingScreen
@@ -30,15 +32,40 @@ import com.pg.pranfit.ui.running.RunningScreen
 import com.pg.pranfit.ui.theme.PranfitTheme
 import com.pg.pranfit.ui.videos.VideosScreen
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var spotifyManager: SpotifyManager
+
+    private val scope = MainScope()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleSpotifyCallback(intent)
         setContent {
             PranfitTheme {
                 PranfitApp()
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleSpotifyCallback(intent)
+    }
+
+    private fun handleSpotifyCallback(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "com.pg.pranfit" && uri.host == "callback") {
+            val code = uri.getQueryParameter("code") ?: return
+            scope.launch {
+                spotifyManager.handleAuthCallback(code)
             }
         }
     }
