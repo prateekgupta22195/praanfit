@@ -1,0 +1,24 @@
+PranFit is your all-in-one fitness companion that helps you stay healthy throughout the day.
+
+HEALTH REMINDERS
+Set smart reminders to stay hydrated, rest your eyes, stretch your body, and take walks. Customize intervals for each reminder to fit your schedule.
+
+RUNNING TRACKER
+Track your runs with GPS mapping, step counting, and distance measurement. View your route on Google Maps in real-time and review your running history.
+
+WORKOUT VIDEOS
+Browse curated workout videos from yoga to HIIT, all accessible within the app.
+
+WORKOUT PLAYLISTS
+Discover curated Spotify playlists to power your workouts — from high-energy cardio to cool-down stretches.
+
+FEATURES
+- 4 customizable health reminders with smart intervals
+- GPS-powered running tracker with route mapping
+- Step counter and distance tracking
+- Curated workout video library
+- Spotify-integrated workout playlists
+- Running history with detailed stats
+- Dark mode support
+- Material You dynamic colors (Android 12+)
+- Tablet and large screen optimized

@@ -1,0 +1,99 @@
+# Build the Next.js static export and deploy it to the nginx host via rsync over SSH.
+# Also syncs nginx/pranfit.conf to /etc/nginx/sites-enabled/pranfit and reloads nginx.
+#
+# Repo secrets needed (same as freememory web deploy):
+#   WEB_DEPLOY_SSH_KEY  — private key authorized on the server (ed25519 recommended)
+#   WEB_DEPLOY_HOST     — server hostname/IP
+#   WEB_DEPLOY_USER     — SSH user, with passwordless sudo for nginx reload
+#   PRANFIT_WEB_PATH    — web root, e.g. /var/www/pranfit
+name: Deploy pranfit website
+
+on:
+  push:
+    branches: [main]
+    paths: ['pranfit-web-preview/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pranfit-web-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pranfit-web-preview
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: pranfit-web-preview/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Deploy out/ to nginx via rsync
+        env:
+          SSH_KEY: ${{ secrets.WEB_DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+          TARGET_DIR: ${{ secrets.PRANFIT_WEB_PATH }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$TARGET_DIR" ]; then
+            echo "::error::Missing one of WEB_DEPLOY_SSH_KEY / WEB_DEPLOY_HOST / WEB_DEPLOY_USER / PRANFIT_WEB_PATH secrets."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          rsync -avz --delete -e "ssh -i ~/.ssh/deploy_key" out/ "$SSH_USER@$SSH_HOST:$TARGET_DIR/"
+
+      - name: Deploy nginx config and reload
+        env:
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+        run: |
+          set +e
+          SCP_OUTPUT=$(scp -i ~/.ssh/deploy_key nginx/pranfit.conf "$SSH_USER@$SSH_HOST:/tmp/pranfit.conf" 2>&1)
+          SCP_STATUS=$?
+          set -e
+          echo "$SCP_OUTPUT"
+          if [ $SCP_STATUS -ne 0 ]; then
+            echo "::error::Could not copy nginx/pranfit.conf to $SSH_HOST:/tmp. Static site was still deployed, but nginx config was NOT touched."
+            exit 1
+          fi
+
+          MARKER='error_page 404 /404.html'
+
+          set +e
+          REMOTE_OUTPUT=$(ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" '
+            set -e
+            sudo cp /tmp/pranfit.conf /etc/nginx/sites-enabled/pranfit
+            rm -f /tmp/pranfit.conf
+            sudo nginx -t
+            sudo systemctl reload nginx
+            sudo nginx -T
+          ' 2>&1)
+          STATUS=$?
+          set -e
+
+          if [ $STATUS -ne 0 ]; then
+            echo "$REMOTE_OUTPUT"
+            echo "::error::nginx config deploy/reload failed on $SSH_HOST."
+            exit 1
+          fi
+
+          if ! echo "$REMOTE_OUTPUT" | grep -qF "$MARKER"; then
+            echo "::error::sites-enabled/pranfit was copied and nginx reloaded, but nginx -T does NOT contain '$MARKER'. Check for a conflicting server block."
+            exit 1
+          fi
+
+          echo "Verified: pranfit.conf is live in nginx's active config on $SSH_HOST."

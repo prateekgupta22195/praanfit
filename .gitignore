@@ -1,0 +1,61 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# Android
+pranfit-android/.gradle/
+pranfit-android/build/
+pranfit-android/app/build/
+pranfit-android/local.properties
+pranfit-android/captures/
+pranfit-android/.externalNativeBuild/
+pranfit-android/.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# iOS
+pranfit-ios/build/
+pranfit-ios/DerivedData/
+pranfit-ios/*.xcworkspace/xcuserdata/
+pranfit-ios/*.xcodeproj/xcuserdata/
+pranfit-ios/*.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+pranfit-ios/Pods/
+
+# Web
+pranfit-web-preview/node_modules/
+pranfit-web-preview/.next/
+pranfit-web-preview/out/
+pranfit-web-preview/build/
+
+# Backend
+pranfit-backend/.gradle/
+pranfit-backend/build/
+pranfit-backend/out/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+
+# Ruby
+vendor/bundle/
+
+# Secrets
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision

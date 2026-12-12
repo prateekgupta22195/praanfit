@@ -1,0 +1,102 @@
+# Build and deploy the pranfit-backend Docker container on the server.
+# The backend runs in Docker Compose alongside its own PostgreSQL instance.
+# nginx on the host reverse-proxies api.pranfit.app to the container on port 8080.
+#
+# Repo secrets needed (same SSH credentials as web deploy):
+#   WEB_DEPLOY_SSH_KEY  — private key authorized on the server
+#   WEB_DEPLOY_HOST     — server hostname/IP
+#   WEB_DEPLOY_USER     — SSH user, with passwordless sudo for docker commands
+#   DEPLOY_DIR          — path to deploy/ dir on server, e.g. /opt/pranfit
+name: Deploy pranfit backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pranfit-backend/**'
+      - 'deploy/docker-compose.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate secrets
+        env:
+          SSH_KEY: ${{ secrets.WEB_DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$DEPLOY_DIR" ]; then
+            echo "::error::Missing one of WEB_DEPLOY_SSH_KEY / WEB_DEPLOY_HOST / WEB_DEPLOY_USER / DEPLOY_DIR secrets."
+            exit 1
+          fi
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.WEB_DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sync source to server
+        env:
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          rsync -avz --delete \
+            --exclude '.gradle' --exclude 'build' --exclude '.idea' \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            pranfit-backend/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/pranfit-backend/"
+
+          rsync -avz \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            deploy/docker-compose.yml "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/deploy/docker-compose.yml"
+
+      - name: Build and restart container
+        env:
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "
+            cd $DEPLOY_DIR/deploy
+            sudo docker compose build --no-cache pranfit-backend
+            sudo docker compose up -d pranfit-backend
+            echo 'Waiting for health check...'
+            sleep 10
+            sudo docker compose ps
+          "
+
+      - name: Verify backend health
+        env:
+          SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
+        run: |
+          set +e
+          HEALTH=$(ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
+            'curl -sf http://127.0.0.1:8080/actuator/health' 2>&1)
+          STATUS=$?
+          set -e
+
+          if [ $STATUS -ne 0 ]; then
+            echo "::warning::Health check did not pass yet (backend may still be starting). Response: $HEALTH"
+            ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
+              "cd ${{ secrets.DEPLOY_DIR }}/deploy && sudo docker compose logs --tail=50 pranfit-backend"
+          else
+            echo "Backend healthy: $HEALTH"
+          fi
