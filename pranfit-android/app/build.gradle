@@ -25,6 +25,8 @@ android {
         }
 
         manifestPlaceholders["MAPS_API_KEY"] = project.findProperty("MAPS_API_KEY") ?: ""
+
+        buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "https://api.pranfit.app/"}\""
     }
 
     signingConfigs {
@@ -45,6 +47,7 @@ android {
         }
         debug {
             applicationIdSuffix ".debug"
+            buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "http://10.0.2.2:8080/"}\""
         }
     }
 
