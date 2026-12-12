@@ -1,5 +1,6 @@
 package com.pg.pranfit.ui.playlist
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -158,6 +159,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 YouTubeMusicContent(uiState.youtubePlaylists)
             }
             uiState.selectedSource == MusicSource.SPOTIFY -> {
+                val activity = LocalContext.current as? Activity
                 SpotifyContent(
                     playlists = uiState.spotifyPlaylists,
                     connectionState = spotifyState,
@@ -166,9 +168,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                     onConnect = { viewModel.connectSpotify() },
                     onPlay = { viewModel.playSpotifyPlaylist(it) },
                     onToggle = { viewModel.toggleSpotifyPlayback() },
-                    onStartAuth = {
-                        viewModel.spotifyManager.startAuthFlow()
-                    },
+                    onAuthLogin = { activity?.let { viewModel.spotifyManager.openAuthLogin(it) } },
                     onGetSpotify = {
                         viewModel.spotifyManager.getSpotifyInstallIntent()
                     }
@@ -276,7 +276,7 @@ private fun SpotifyContent(
     onConnect: () -> Unit,
     onPlay: (String) -> Unit,
     onToggle: () -> Unit,
-    onStartAuth: () -> Intent,
+    onAuthLogin: () -> Unit,
     onGetSpotify: () -> Intent
 ) {
     val context = LocalContext.current

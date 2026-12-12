@@ -101,14 +101,6 @@ class PlaylistViewModel @Inject constructor(
         spotifyManager.togglePlayback()
     }
 
-    fun handleSpotifyAuthCode(code: String) {
-        viewModelScope.launch {
-            if (spotifyManager.handleAuthCallback(code)) {
-                loadSpotifyPlaylists()
-            }
-        }
-    }
-
     override fun onCleared() {
         super.onCleared()
         spotifyManager.disconnect()

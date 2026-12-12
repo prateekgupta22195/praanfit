@@ -25,6 +25,8 @@ android {
         }
 
         manifestPlaceholders["MAPS_API_KEY"] = project.findProperty("MAPS_API_KEY") ?: ""
+        manifestPlaceholders["redirectSchemeName"] = "com.pg.pranfit"
+        manifestPlaceholders["redirectHostName"] = "callback"
 
         buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "https://api.pranfit.app/"}\""
         buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"f979968983c945b6b777e84037a80451\""
@@ -122,9 +124,11 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.firebase:firebase-analytics'
 
-    // Spotify App Remote SDK
-    implementation files('libs/spotify-app-remote-release-0.7.0.aar')
+    // Spotify SDK
+    implementation files('libs/spotify-app-remote-release-0.8.0.aar')
+    implementation 'com.spotify.android:auth:2.1.0'
     implementation 'com.google.code.gson:gson:2.11.0'
+    implementation 'androidx.browser:browser:1.8.0'
 
     // Retrofit for Spotify/YouTube APIs
     implementation 'com.squareup.retrofit2:retrofit:2.11.0'

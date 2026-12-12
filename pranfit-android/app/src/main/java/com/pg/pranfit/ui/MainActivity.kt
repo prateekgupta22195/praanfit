@@ -31,6 +31,8 @@ import com.pg.pranfit.ui.playlist.PlaylistScreen
 import com.pg.pranfit.ui.running.RunningScreen
 import com.pg.pranfit.ui.theme.PranfitTheme
 import com.pg.pranfit.ui.videos.VideosScreen
+import com.spotify.sdk.android.auth.AuthorizationClient
+import com.spotify.sdk.android.auth.AuthorizationResponse
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -47,7 +49,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleSpotifyCallback(intent)
         setContent {
             PranfitTheme {
                 PranfitApp()
@@ -55,17 +56,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleSpotifyCallback(intent)
-    }
-
-    private fun handleSpotifyCallback(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.scheme == "com.pg.pranfit" && uri.host == "callback") {
-            val code = uri.getQueryParameter("code") ?: return
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SpotifyManager.SPOTIFY_AUTH_REQUEST_CODE) {
+            val response = AuthorizationClient.getResponse(resultCode, data)
             scope.launch {
-                spotifyManager.handleAuthCallback(code)
+                spotifyManager.handleAuthResponse(response)
             }
         }
     }
