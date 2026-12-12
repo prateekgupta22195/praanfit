@@ -70,7 +70,7 @@ class Cron(
                             description = pv.snippet.description,
                             publishedAt = pv.snippet.publishedAt,
                             channelTitle = pv.snippet.channelTitle,
-                            thumbnails = pv.snippet.thumbnails?.toThumbnails() ?: emptyList()
+                            thumbnails = pv.snippet.thumbnails?.toThumbnails() ?: mutableListOf()
                         )
                     )
                 }
@@ -81,7 +81,7 @@ class Cron(
                     description = item.snippet?.description,
                     publishedAt = item.snippet?.publishedAt,
                     channelTitle = item.snippet?.channelTitle,
-                    thumbnails = item.snippet?.thumbnails?.toThumbnails() ?: emptyList(),
+                    thumbnails = item.snippet?.thumbnails?.toThumbnails() ?: mutableListOf(),
                     videos = videos
                 )
                 playlistRepository.save(playlist)

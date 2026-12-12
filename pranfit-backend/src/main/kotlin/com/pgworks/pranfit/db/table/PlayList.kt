@@ -21,10 +21,10 @@ class PlayList(
     var channelTitle: String? = null,
 
     @OneToMany(cascade = [CascadeType.ALL])
-    var thumbnails: List<Thumbnail> = emptyList(),
+    var thumbnails: MutableList<Thumbnail> = mutableListOf(),
 
     @OneToMany(cascade = [CascadeType.ALL])
-    var videos: List<Video> = emptyList()
+    var videos: MutableList<Video> = mutableListOf()
 )
 
 interface PlaylistLite {

@@ -5,7 +5,7 @@ import com.pgworks.pranfit.db.table.Video
 import com.pgworks.pranfit.model.search.Thumbnails
 import com.pgworks.pranfit.model.search.YoutubeSearchResult
 
-fun Thumbnails.toThumbnails(): List<Thumbnail> {
+fun Thumbnails.toThumbnails(): MutableList<Thumbnail> {
     val list = mutableListOf<Thumbnail>()
     default?.let { list.add(Thumbnail("small", it.width ?: 0, it.height ?: 0, it.url ?: "")) }
     medium?.let { list.add(Thumbnail("medium", it.width ?: 0, it.height ?: 0, it.url ?: "")) }
@@ -23,7 +23,7 @@ fun YoutubeSearchResult.toVideos(): List<Video> {
             publishedAt = item.snippet?.publishedAt,
             channelTitle = item.snippet?.channelTitle,
             liveBroadcastContent = item.snippet?.liveBroadcastContent,
-            thumbnails = item.snippet?.thumbnails?.toThumbnails() ?: emptyList()
+            thumbnails = item.snippet?.thumbnails?.toThumbnails() ?: mutableListOf()
         )
     } ?: emptyList()
 }

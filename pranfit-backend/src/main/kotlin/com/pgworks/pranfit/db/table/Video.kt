@@ -23,5 +23,5 @@ class Video(
     var liveBroadcastContent: String? = null,
 
     @OneToMany(cascade = [CascadeType.ALL])
-    var thumbnails: List<Thumbnail> = emptyList()
+    var thumbnails: MutableList<Thumbnail> = mutableListOf()
 )
