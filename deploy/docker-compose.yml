@@ -39,7 +39,7 @@ services:
       YOUTUBE_PLAYLIST_IDS: ${YOUTUBE_PLAYLIST_IDS:-}
       SPRING_PROFILES_ACTIVE: prod
     ports:
-      - "127.0.0.1:8080:8080"
+      - "8080:8080"
     networks:
       - pranfit-internal
     deploy:
