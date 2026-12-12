@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.ui.graphics.vector.ImageVector
 
+@Suppress("DEPRECATION")
 enum class JobType(
     val icon: ImageVector,
     val title: String,
