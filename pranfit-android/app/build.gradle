@@ -28,7 +28,6 @@ android {
         manifestPlaceholders["redirectHostName"] = "callback"
 
         buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "https://api.pranfit.app/"}\""
-        buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"f979968983c945b6b777e84037a80451\""
     }
 
     signingConfigs {
@@ -47,11 +46,13 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
             manifestPlaceholders["redirectSchemeName"] = "com.pg.pranfit"
+            buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"41cfe6b5306840f28fc6f7c2fb515771\""
             buildConfigField "String", "SPOTIFY_REDIRECT_URI", "\"com.pg.pranfit://callback\""
         }
         debug {
             applicationIdSuffix ".debug"
             manifestPlaceholders["redirectSchemeName"] = "com.pg.pranfit.debug"
+            buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"3a1aeec1bb204566acf18f9f34561730\""
             buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "http://192.168.1.15:8080/"}\""
             buildConfigField "String", "SPOTIFY_REDIRECT_URI", "\"com.pg.pranfit.debug://callback\""
         }
