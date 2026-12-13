@@ -1,6 +1,6 @@
 # pranfit
 
-Monorepo for the PraanFit app (package `com.pg.pranfit`) and its supporting assets.
+Monorepo for the PraanFit app (package `com.pg.praanfit`) and its supporting assets.
 
 ---
 
@@ -104,7 +104,7 @@ Android app built with Kotlin + Jetpack Compose + Material 3. Modernized stack:
 - **Preferences**: DataStore
 - **Async**: Kotlin Coroutines + Flow
 - **Build**: AGP 8.7.3, Kotlin 2.1.0, KSP, compileSdk 36, minSdk 24, targetSdk 36
-- `app/src/main/java/com/pg/pranfit/` — all Kotlin source code
+- `app/src/main/java/com/pg/praanfit/` — all Kotlin source code
 - `app/build.gradle` — version code/name live here; bump both when releasing
 - Current version: `1.0.0` (versionCode 1)
 
@@ -112,7 +112,7 @@ Android app built with Kotlin + Jetpack Compose + Material 3. Modernized stack:
 iOS app (SwiftUI, Xcode project). Minimum deployment: iOS 17.
 - `pranfit-ios/` — Swift source files organized by feature
 - `pranfit-ios.xcodeproj/` — Xcode project
-- Bundle ID: `com.pg.pranfit`, Development Team: `59QB947L58`
+- Bundle ID: `com.pg.praanfit`, Development Team: `59QB947L58`
 - Built/published via Codemagic (`codemagic.yaml`) on macOS runners.
 
 ### `pranfit-backend/`
@@ -170,15 +170,15 @@ Ruby gem dependencies for Fastlane. Run `bundle install` before using any Fastla
 
 ## Deployment Architecture
 
-The VPS runs both freememory.app and pranfit.app, fully isolated:
+The VPS runs both freememory.app and praanfit.app, fully isolated:
 
 ```
 ┌─── VPS ──────────────────────────────────────────────┐
 │                                                      │
 │  nginx (host)                                        │
 │  ├── freememory.app → /var/www/freememory  (static)   │
-│  ├── pranfit.app    → /var/www/pranfit     (static)   │
-│  └── api.pranfit.app → proxy_pass :8080   (Docker)   │
+│  ├── praanfit.app    → /var/www/pranfit     (static)   │
+│  └── api.praanfit.app → proxy_pass :8080   (Docker)   │
 │                                                      │
 │  Docker Compose (/opt/pranfit/deploy/)                │
 │  ├── pranfit-backend  (Spring Boot, port 8080)       │
@@ -192,4 +192,4 @@ The VPS runs both freememory.app and pranfit.app, fully isolated:
 - Each nginx server block is independent — one site's failure doesn't affect others.
 - Backend runs in Docker with `restart: unless-stopped` and resource limits (768M RAM, 1 CPU).
 - PostgreSQL runs in its own container with a persistent volume.
-- Backend crash → nginx returns 503 JSON on api.pranfit.app; freememory.app and pranfit.app unaffected.
+- Backend crash → nginx returns 503 JSON on api.praanfit.app; freememory.app and praanfit.app unaffected.

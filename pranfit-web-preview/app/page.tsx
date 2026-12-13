@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     type: 'website',
-    url: 'https://pranfit.app/',
+    url: 'https://praanfit.app/',
     siteName: 'PraanFit',
     title: 'PraanFit – Free Fitness Companion App',
     description:

@@ -28,7 +28,7 @@ workflows:
 
       - name: Fetch signing files
         script: |
-          app-store-connect fetch-signing-files "com.pg.pranfit" \
+          app-store-connect fetch-signing-files "com.pg.praanfit" \
             --type IOS_APP_STORE \
             --certificate-key @env:CERTIFICATE_PRIVATE_KEY \
             --create
@@ -40,7 +40,7 @@ workflows:
       - name: Set build number from Codemagic build number
         script: |
           cd pranfit-ios
-          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "com.pg.pranfit") + 1))
+          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "com.pg.praanfit") + 1))
 
       - name: Build iOS app
         script: |

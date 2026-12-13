@@ -58,7 +58,7 @@ export const organizationJsonLd = {
   logo: { '@type': 'ImageObject', url: absUrl('/app-logo.png') },
   founder: { '@type': 'Person', name: AUTHOR_NAME },
   sameAs: [
-    'https://play.google.com/store/apps/details?id=com.pg.pranfit',
+    'https://play.google.com/store/apps/details?id=com.pg.praanfit',
   ],
 };
 

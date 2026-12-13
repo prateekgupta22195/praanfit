@@ -42,10 +42,10 @@ npm run dev
 
 ## Deployment
 
-The VPS runs both freememory.app and pranfit.app, fully isolated:
+The VPS runs both freememory.app and praanfit.app, fully isolated:
 
-- **pranfit.app** — static Next.js site at `/var/www/pranfit`, served by nginx
-- **api.pranfit.app** — Spring Boot backend in Docker, reverse-proxied by nginx
+- **praanfit.app** — static Next.js site at `/var/www/pranfit`, served by nginx
+- **api.praanfit.app** — Spring Boot backend in Docker, reverse-proxied by nginx
 - **freememory.app** — untouched, independent nginx server block
 
 ### First-time server setup

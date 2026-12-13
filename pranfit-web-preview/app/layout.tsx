@@ -10,7 +10,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://pranfit.app'),
+  metadataBase: new URL('https://praanfit.app'),
   title: {
     default: 'PraanFit – Free Fitness Companion: Health Reminders, Running Tracker & Workouts',
     template: '%s',

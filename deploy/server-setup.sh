@@ -51,26 +51,26 @@ else
   echo "$DEPLOY_DIR/deploy/.env already exists, skipping."
 fi
 
-# 6. SSL certificates for pranfit.app
-# Requires DNS A records pointing pranfit.app, www.pranfit.app, and api.pranfit.app
+# 6. SSL certificates for praanfit.app
+# Requires DNS A records pointing praanfit.app, www.praanfit.app, and api.praanfit.app
 # to this server BEFORE running certbot.
 echo ""
 echo "=== SSL Setup ==="
 echo "Make sure these DNS A records exist before proceeding:"
-echo "  pranfit.app        → $(curl -sf https://checkip.amazonaws.com || echo '<your server IP>')"
-echo "  www.pranfit.app    → same IP"
-echo "  api.pranfit.app    → same IP"
+echo "  praanfit.app        → $(curl -sf https://checkip.amazonaws.com || echo '<your server IP>')"
+echo "  www.praanfit.app    → same IP"
+echo "  api.praanfit.app    → same IP"
 echo ""
 read -rp "DNS records ready? (y/n) " dns_ready
 if [ "$dns_ready" = "y" ]; then
   sudo certbot certonly --nginx \
-    -d pranfit.app \
-    -d www.pranfit.app \
-    -d api.pranfit.app
+    -d praanfit.app \
+    -d www.praanfit.app \
+    -d api.praanfit.app
   echo "SSL certificates issued."
 else
   echo "Skipping SSL. Run this later:"
-  echo "  sudo certbot certonly --nginx -d pranfit.app -d www.pranfit.app -d api.pranfit.app"
+  echo "  sudo certbot certonly --nginx -d praanfit.app -d www.praanfit.app -d api.praanfit.app"
 fi
 
 # 7. Deploy nginx config

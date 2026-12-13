@@ -1,2 +1,2 @@
 json_key_file("") # Path to Google Play JSON key
-package_name("com.pg.pranfit")
+package_name("com.pg.praanfit")
