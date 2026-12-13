@@ -99,7 +99,7 @@ class LocationForegroundService : Service() {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("PranFit")
             .setContentText("Tracking your run...")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_runner)
             .setOngoing(true)
             .build()
 
