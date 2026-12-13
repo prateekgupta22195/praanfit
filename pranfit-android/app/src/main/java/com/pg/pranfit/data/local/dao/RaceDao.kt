@@ -22,8 +22,8 @@ interface RaceDao {
     @Query("SELECT * FROM races WHERE id = :id")
     suspend fun getRaceById(id: Long): RaceEntity?
 
-    @Query("SELECT * FROM races WHERE endTime IS NULL LIMIT 1")
-    suspend fun getActiveRace(): RaceEntity?
+    @Query("SELECT * FROM races WHERE endTime IS NULL")
+    suspend fun getUnfinished(): List<RaceEntity>
 
     @Query("DELETE FROM races WHERE id = :id")
     suspend fun deleteById(id: Long)

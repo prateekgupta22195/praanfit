@@ -4,12 +4,17 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
-import android.os.Binder
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -17,27 +22,43 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.pg.pranfit.R
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import com.pg.pranfit.data.local.dao.LocationDao
+import com.pg.pranfit.data.local.dao.RaceDao
+import com.pg.pranfit.data.local.entity.LocationEntity
+import com.pg.pranfit.data.local.entity.RaceEntity
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import kotlin.math.roundToInt
 
-class LocationForegroundService : Service() {
+@AndroidEntryPoint
+class LocationForegroundService : Service(), SensorEventListener {
+
+    @Inject lateinit var tracker: RunTracker
+    @Inject lateinit var raceDao: RaceDao
+    @Inject lateinit var locationDao: LocationDao
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
-    private var locationCallback: LocationCallback? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var startJob: Job? = null
+    private var race: RaceEntity? = null
+    private var lastPoint: Location? = null
+    private var distance = 0f
+    private var stepBaseline: Int? = null
 
-    private val _currentLocation = MutableStateFlow<Location?>(null)
-    val currentLocation: StateFlow<Location?> = _currentLocation
-
-    private val _isTracking = MutableStateFlow(false)
-    val isTracking: StateFlow<Boolean> = _isTracking
-
-    inner class ServiceBinder : Binder() {
-        val service: LocationForegroundService get() = this@LocationForegroundService
+    private val locationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            result.locations.forEach(::record)
+        }
     }
 
-    private val binder = ServiceBinder()
-
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -47,43 +68,128 @@ class LocationForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            "start" -> startTracking()
-            "stop" -> stopTracking()
+            ACTION_START -> startRun()
+            ACTION_STOP -> stopRun()
+            else -> stopSelf()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
-    private fun startTracking() {
-        _isTracking.value = true
-        startForeground(NOTIFICATION_ID, createNotification())
-
-        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000L)
-            .setMinUpdateIntervalMillis(3000L)
-            .build()
-
-        locationCallback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                result.lastLocation?.let { _currentLocation.value = it }
-            }
-        }
-
+    private fun startRun() {
+        if (startJob != null) return
         try {
-            fusedLocationClient.requestLocationUpdates(
-                locationRequest,
-                locationCallback!!,
-                Looper.getMainLooper()
-            )
+            startForeground(NOTIFICATION_ID, createNotification())
         } catch (_: SecurityException) {
-            stopTracking()
+            stopSelf()
+            return
+        }
+
+        val startTime = System.currentTimeMillis()
+        tracker.state.value = RunState(isRunning = true, startTime = startTime)
+
+        startJob = scope.launch {
+            closeInterruptedRuns()
+            val newRace = RaceEntity(startTime = startTime)
+            race = newRace.copy(id = raceDao.insert(newRace))
+            requestUpdates()
         }
     }
 
-    private fun stopTracking() {
-        _isTracking.value = false
-        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+    private fun requestUpdates() {
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
+            .setMinUpdateIntervalMillis(1000L)
+            .build()
+        try {
+            fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+            stopRun()
+            return
+        }
+
+        val sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let {
+            sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
     }
+
+    private fun record(location: Location) {
+        val current = race ?: return
+        if (location.hasAccuracy() && location.accuracy > MAX_ACCURACY_METERS) return
+
+        val previous = lastPoint
+        if (previous != null) {
+            val moved = previous.distanceTo(location)
+            // Ignore GPS jitter while standing still.
+            if (moved < MIN_MOVE_METERS) return
+            distance += moved
+        }
+        lastPoint = location
+
+        tracker.state.update {
+            it.copy(
+                distanceMeters = distance.roundToInt(),
+                routePoints = it.routePoints + (location.latitude to location.longitude)
+            )
+        }
+        scope.launch {
+            locationDao.insert(
+                LocationEntity(
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    timestamp = location.time,
+                    raceId = current.id
+                )
+            )
+            save()
+        }
+    }
+
+    // Saved as the run goes, so a killed process keeps what was recorded.
+    private suspend fun save(endTime: Long? = null) {
+        val current = race ?: return
+        val state = tracker.state.value
+        raceDao.update(
+            current.copy(
+                endTime = endTime,
+                totalSteps = state.steps,
+                distanceMeters = state.distanceMeters
+            )
+        )
+    }
+
+    private suspend fun closeInterruptedRuns() {
+        raceDao.getUnfinished().forEach { old ->
+            val end = locationDao.getLocationsForRace(old.id).lastOrNull()?.timestamp ?: old.startTime
+            raceDao.update(old.copy(endTime = end))
+        }
+    }
+
+    private fun stopRun() {
+        stopSensors()
+        scope.launch {
+            startJob?.join()
+            stopSensors()
+            save(endTime = System.currentTimeMillis())
+            race = null
+            tracker.state.value = RunState()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun stopSensors() {
+        fusedLocationClient.removeLocationUpdates(locationCallback)
+        (getSystemService(Context.SENSOR_SERVICE) as SensorManager).unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        // The sensor counts since boot, so measure from the first reading.
+        val total = event.values[0].toInt()
+        val baseline = stepBaseline ?: total.also { stepBaseline = it }
+        tracker.state.update { it.copy(steps = total - baseline) }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
@@ -91,8 +197,7 @@ class LocationForegroundService : Service() {
             "Running Tracker",
             NotificationManager.IMPORTANCE_LOW
         )
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun createNotification(): Notification =
@@ -100,16 +205,37 @@ class LocationForegroundService : Service() {
             .setContentTitle("PranFit")
             .setContentText("Tracking your run...")
             .setSmallIcon(R.drawable.ic_stat_runner)
+            .setContentIntent(
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    android.app.PendingIntent.getActivity(this, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE)
+                }
+            )
             .setOngoing(true)
             .build()
 
     override fun onDestroy() {
+        stopSensors()
+        scope.cancel()
+        tracker.state.value = RunState()
         super.onDestroy()
-        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
     }
 
     companion object {
+        private const val ACTION_START = "start"
+        private const val ACTION_STOP = "stop"
         private const val CHANNEL_ID = "pranfit_location"
         private const val NOTIFICATION_ID = 1001
+        private const val MAX_ACCURACY_METERS = 30f
+        private const val MIN_MOVE_METERS = 3f
+
+        fun start(context: Context) = ContextCompat.startForegroundService(
+            context, Intent(context, LocationForegroundService::class.java).setAction(ACTION_START)
+        )
+
+        fun stop(context: Context) {
+            context.startService(
+                Intent(context, LocationForegroundService::class.java).setAction(ACTION_STOP)
+            )
+        }
     }
 }

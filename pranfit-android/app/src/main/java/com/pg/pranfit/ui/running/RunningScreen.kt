@@ -1,6 +1,16 @@
 package com.pg.pranfit.ui.running
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,16 +43,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
-import kotlinx.coroutines.delay
+import com.pg.pranfit.service.RunState
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
 
 @Composable
 fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
@@ -49,14 +69,18 @@ fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
     var showHistory by remember { mutableStateOf(false) }
 
     if (showHistory) {
+        BackHandler { showHistory = false }
         RunningHistoryScreen(
             viewModel = viewModel,
             onBack = { showHistory = false }
         )
     } else {
+        val location = rememberLocationAccess(onGranted = viewModel::startRun)
         RunningContent(
             uiState = uiState,
-            onStart = viewModel::startRun,
+            hasLocation = location.granted,
+            locationDenied = location.denied,
+            onStart = location.requestAndStart,
             onStop = viewModel::stopRun,
             onShowHistory = { showHistory = true }
         )
@@ -65,7 +89,9 @@ fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
 
 @Composable
 private fun RunningContent(
-    uiState: RunningUiState,
+    uiState: RunState,
+    hasLocation: Boolean,
+    locationDenied: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onShowHistory: () -> Unit
@@ -74,18 +100,29 @@ private fun RunningContent(
         position = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 15f)
     }
 
-    LaunchedEffect(uiState.currentLat, uiState.currentLng) {
-        if (uiState.currentLat != 0.0 || uiState.currentLng != 0.0) {
-            cameraPositionState.position = CameraPosition.fromLatLngZoom(
-                LatLng(uiState.currentLat, uiState.currentLng), 16f
-            )
+    val context = LocalContext.current
+    val latest = uiState.routePoints.lastOrNull()
+
+    LaunchedEffect(hasLocation) {
+        if (hasLocation) {
+            currentLocation(context)?.let {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(it, 16f)
+            }
+        }
+    }
+    LaunchedEffect(latest) {
+        latest?.let {
+            cameraPositionState.position =
+                CameraPosition.fromLatLngZoom(LatLng(it.first, it.second), 16f)
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
-            cameraPositionState = cameraPositionState
+            cameraPositionState = cameraPositionState,
+            properties = MapProperties(isMyLocationEnabled = hasLocation),
+            uiSettings = MapUiSettings(zoomControlsEnabled = false)
         ) {
             if (uiState.routePoints.size >= 2) {
                 Polyline(
@@ -99,7 +136,7 @@ private fun RunningContent(
         IconButton(
             onClick = onShowHistory,
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopStart)
                 .padding(16.dp)
         ) {
             Icon(
@@ -115,6 +152,21 @@ private fun RunningContent(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (locationDenied && !hasLocation) {
+                TextButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                        )
+                    }
+                ) {
+                    Text("Precise location is needed to track a run. Tap to allow it.")
+                }
+            }
+
             if (uiState.isRunning) {
                 StatsCard(uiState)
                 Spacer(modifier = Modifier.height(16.dp))
@@ -140,7 +192,7 @@ private fun RunningContent(
 }
 
 @Composable
-private fun StatsCard(uiState: RunningUiState) {
+private fun StatsCard(uiState: RunState) {
     var elapsed by remember { mutableStateOf("00:00") }
 
     LaunchedEffect(uiState.isRunning, uiState.startTime) {
@@ -188,3 +240,51 @@ private fun StatItem(label: String, value: String) {
         )
     }
 }
+
+private class LocationAccess(
+    val granted: Boolean,
+    val denied: Boolean,
+    val requestAndStart: () -> Unit
+)
+
+private fun hasFineLocation(context: Context) = ContextCompat.checkSelfPermission(
+    context, Manifest.permission.ACCESS_FINE_LOCATION
+) == PackageManager.PERMISSION_GRANTED
+
+@Composable
+private fun rememberLocationAccess(onGranted: () -> Unit): LocationAccess {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(hasFineLocation(context)) }
+    var denied by remember { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        // Steps are optional, location is not.
+        granted = hasFineLocation(context)
+        denied = !granted
+        if (granted) onGranted()
+    }
+    LifecycleResumeEffect(Unit) {
+        granted = hasFineLocation(context)
+        onPauseOrDispose { }
+    }
+
+    return LocationAccess(granted, denied) {
+        val wanted = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(Manifest.permission.ACTIVITY_RECOGNITION)
+            }
+        }
+        launcher.launch(wanted.toTypedArray())
+    }
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun currentLocation(context: Context): LatLng? =
+    LocationServices.getFusedLocationProviderClient(context)
+        .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+        .await()
+        ?.let { LatLng(it.latitude, it.longitude) }
