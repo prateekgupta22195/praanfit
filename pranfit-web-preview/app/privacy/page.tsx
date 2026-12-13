@@ -1,37 +1,110 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
+import { pageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = pageMetadata({
+  title: 'Privacy Policy – PranFit',
+  description: 'PranFit privacy policy. Learn how we handle your data — locally stored, no accounts, no tracking.',
+  path: '/privacy',
+});
+
 export default function PrivacyPolicy() {
   return (
-    <main style={{ maxWidth: '700px', margin: '0 auto', padding: '48px 24px' }}>
-      <h1>Privacy Policy</h1>
-      <p><em>Last updated: December 2026</em></p>
+    <div className="app">
+      <header className="header">
+        <div className="container">
+          <a href="/" className="logo">
+            <Image src="/logo.svg" alt="PranFit" width={40} height={40} />
+            <span className="logo-name">PranFit</span>
+          </a>
+        </div>
+      </header>
 
-      <h2>Overview</h2>
-      <p>
-        PranFit is committed to your privacy. This policy explains how we handle
-        your data when you use our mobile application.
-      </p>
+      <main className="legal-page">
+        <div className="container" style={{ maxWidth: 740 }}>
+          <h1>Privacy Policy</h1>
+          <p className="legal-date">Last updated: December 2026</p>
 
-      <h2>Data Collection</h2>
-      <p>
-        PranFit collects minimal data required for the app to function:
-      </p>
-      <ul>
-        <li>Your onboarding preferences (gender, weight) are stored locally on your device.</li>
-        <li>Running data (routes, steps, duration) is stored locally on your device.</li>
-        <li>Reminder preferences are stored locally on your device.</li>
-      </ul>
+          <section>
+            <h2>Overview</h2>
+            <p>
+              PranFit is committed to your privacy. This policy explains how we handle
+              your data when you use our mobile application.
+            </p>
+          </section>
 
-      <h2>Third-Party Services</h2>
-      <p>
-        PranFit may integrate with third-party services such as Google Maps for
-        running tracking and Spotify for workout playlists. These services have
-        their own privacy policies.
-      </p>
+          <section>
+            <h2>Data Collection</h2>
+            <p>PranFit collects minimal data required for the app to function:</p>
+            <ul>
+              <li>Your onboarding preferences (gender, weight) are stored locally on your device.</li>
+              <li>Running data (routes, steps, duration) is stored locally on your device.</li>
+              <li>Reminder preferences are stored locally on your device.</li>
+            </ul>
+            <p>We do not collect, transmit, or store any personal data on external servers.</p>
+          </section>
 
-      <h2>Contact</h2>
-      <p>
-        If you have questions about this privacy policy, please contact us at{' '}
-        <a href="/contact">our contact page</a>.
-      </p>
-    </main>
-  )
+          <section>
+            <h2>Location Data</h2>
+            <p>
+              PranFit uses your device&apos;s GPS to track running routes. Location data is
+              stored only on your device and is never transmitted to our servers or any
+              third party.
+            </p>
+          </section>
+
+          <section>
+            <h2>Third-Party Services</h2>
+            <p>
+              PranFit integrates with third-party services that have their own privacy
+              policies:
+            </p>
+            <ul>
+              <li><strong>Google Maps</strong> — for running route display</li>
+              <li><strong>Spotify</strong> — for workout playlist playback</li>
+              <li><strong>YouTube</strong> — for workout video content</li>
+            </ul>
+            <p>
+              We encourage you to review the privacy policies of these services.
+            </p>
+          </section>
+
+          <section>
+            <h2>Children&apos;s Privacy</h2>
+            <p>
+              PranFit is not directed at children under 13. We do not knowingly collect
+              any data from children.
+            </p>
+          </section>
+
+          <section>
+            <h2>Changes to This Policy</h2>
+            <p>
+              We may update this policy from time to time. Changes will be reflected on
+              this page with an updated date.
+            </p>
+          </section>
+
+          <section>
+            <h2>Contact</h2>
+            <p>
+              If you have questions about this privacy policy, please visit
+              our <a href="/contact">contact page</a>.
+            </p>
+          </section>
+        </div>
+      </main>
+
+      <footer className="footer">
+        <div className="container">
+          <p>&copy; {new Date().getFullYear()} PranFit. All rights reserved.</p>
+          <div className="footer-links">
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms of Service</a>
+            <a href="/contact">Contact</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
 }
