@@ -46,11 +46,19 @@ class LocationForegroundService : Service(), SensorEventListener {
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var startJob: Job? = null
-    private var race: RaceEntity? = null
-    private var lastPoint: Location? = null
-    private var distance = 0f
-    private var stepBaseline: Int? = null
+    // Everything belonging to one run; null while idle.
+    private class Session {
+        var startJob: Job? = null
+        var race: RaceEntity? = null
+        var lastPoint: Location? = null
+        var distance = 0f
+        var stepBaseline: Int? = null
+    }
+
+    private var session: Session? = null
+    private var latestStartId = 0
+
+    private val phase get() = tracker.state.value.phase
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -67,6 +75,7 @@ class LocationForegroundService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         when (intent?.action) {
             ACTION_START -> startRun()
             ACTION_STOP -> stopRun()
@@ -76,7 +85,7 @@ class LocationForegroundService : Service(), SensorEventListener {
     }
 
     private fun startRun() {
-        if (startJob != null) return
+        if (session != null) return
         try {
             startForeground(NOTIFICATION_ID, createNotification())
         } catch (_: SecurityException) {
@@ -85,13 +94,19 @@ class LocationForegroundService : Service(), SensorEventListener {
         }
 
         val startTime = System.currentTimeMillis()
-        tracker.state.value = RunState(isRunning = true, startTime = startTime)
+        tracker.state.value = RunState(phase = RunPhase.STARTING, startTime = startTime)
 
-        startJob = scope.launch {
+        val run = Session()
+        session = run
+        run.startJob = scope.launch {
             closeInterruptedRuns()
             val newRace = RaceEntity(startTime = startTime)
-            race = newRace.copy(id = raceDao.insert(newRace))
-            requestUpdates()
+            run.race = newRace.copy(id = raceDao.insert(newRace))
+            // Stop may have been pressed while the run was being created.
+            if (phase == RunPhase.STARTING) {
+                tracker.state.update { it.copy(phase = RunPhase.TRACKING) }
+                requestUpdates()
+            }
         }
     }
 
@@ -113,21 +128,23 @@ class LocationForegroundService : Service(), SensorEventListener {
     }
 
     private fun record(location: Location) {
-        val current = race ?: return
+        val run = session ?: return
+        val current = run.race ?: return
+        if (phase != RunPhase.TRACKING) return
         if (location.hasAccuracy() && location.accuracy > MAX_ACCURACY_METERS) return
 
-        val previous = lastPoint
+        val previous = run.lastPoint
         if (previous != null) {
             val moved = previous.distanceTo(location)
             // Ignore GPS jitter while standing still.
             if (moved < MIN_MOVE_METERS) return
-            distance += moved
+            run.distance += moved
         }
-        lastPoint = location
+        run.lastPoint = location
 
         tracker.state.update {
             it.copy(
-                distanceMeters = distance.roundToInt(),
+                distanceMeters = run.distance.roundToInt(),
                 routePoints = it.routePoints + (location.latitude to location.longitude)
             )
         }
@@ -140,13 +157,13 @@ class LocationForegroundService : Service(), SensorEventListener {
                     raceId = current.id
                 )
             )
-            save()
+            // A late save must not reopen a finished run.
+            if (phase == RunPhase.TRACKING) save(current)
         }
     }
 
     // Saved as the run goes, so a killed process keeps what was recorded.
-    private suspend fun save(endTime: Long? = null) {
-        val current = race ?: return
+    private suspend fun save(current: RaceEntity, endTime: Long? = null) {
         val state = tracker.state.value
         raceDao.update(
             current.copy(
@@ -165,15 +182,21 @@ class LocationForegroundService : Service(), SensorEventListener {
     }
 
     private fun stopRun() {
+        val run = session
+        if (run == null) {
+            stopSelf()
+            return
+        }
+        if (phase == RunPhase.STOPPING) return
+        tracker.state.update { it.copy(phase = RunPhase.STOPPING) }
         stopSensors()
         scope.launch {
-            startJob?.join()
-            stopSensors()
-            save(endTime = System.currentTimeMillis())
-            race = null
+            run.startJob?.join()
+            run.race?.let { save(it, endTime = System.currentTimeMillis()) }
+            session = null
             tracker.state.value = RunState()
             stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopSelfResult(latestStartId)
         }
     }
 
@@ -185,7 +208,8 @@ class LocationForegroundService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         // The sensor counts since boot, so measure from the first reading.
         val total = event.values[0].toInt()
-        val baseline = stepBaseline ?: total.also { stepBaseline = it }
+        val run = session ?: return
+        val baseline = run.stepBaseline ?: total.also { run.stepBaseline = it }
         tracker.state.update { it.copy(steps = total - baseline) }
     }
 

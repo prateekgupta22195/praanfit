@@ -1,6 +1,8 @@
 package com.pg.pranfit.ui.playlist
 
 import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -36,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,15 +55,30 @@ import coil.compose.AsyncImage
 import com.pg.pranfit.data.remote.model.PlaylistDto
 import com.pg.pranfit.data.spotify.SpotifyConnectionState
 import com.pg.pranfit.data.spotify.SpotifyPlaylistItem
+import com.pg.pranfit.ui.common.LoadState
+import com.pg.pranfit.ui.common.LoadStateContent
+import com.pg.pranfit.ui.common.isBusy
 
 private val SpotifyGreen = Color(0xFF1DB954)
 
 @Composable
 fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
-    val uiState by viewModel.uiState.collectAsState()
+    val source by viewModel.source.collectAsState()
+    val youtube by viewModel.youtube.collectAsState()
+    val spotify by viewModel.spotify.collectAsState()
+    val loggedIn by viewModel.spotifyLoggedIn.collectAsState()
+    val loginError by viewModel.spotifyLoginError.collectAsState()
     val spotifyState by viewModel.spotifyConnectionState.collectAsState()
     val isPlaying by viewModel.isSpotifyPlaying.collectAsState()
     val currentPlaylistId by viewModel.currentSpotifyPlaylistId.collectAsState()
+    val context = LocalContext.current
+    val loginLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { viewModel.onSpotifyLoginResult(it.resultCode, it.data) }
+    val canRefresh = when (source) {
+        MusicSource.YOUTUBE_MUSIC -> !youtube.isBusy
+        MusicSource.SPOTIFY -> loggedIn == true && !spotify.isBusy
+    }
 
     Column(
         modifier = Modifier
@@ -87,9 +103,9 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (!uiState.isLoading) {
+            if (canRefresh) {
                 IconButton(onClick = {
-                    when (uiState.selectedSource) {
+                    when (source) {
                         MusicSource.YOUTUBE_MUSIC -> viewModel.loadYoutubePlaylists()
                         MusicSource.SPOTIFY -> viewModel.loadSpotifyPlaylists()
                     }
@@ -106,7 +122,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
-                selected = uiState.selectedSource == MusicSource.YOUTUBE_MUSIC,
+                selected = source == MusicSource.YOUTUBE_MUSIC,
                 onClick = { viewModel.selectSource(MusicSource.YOUTUBE_MUSIC) },
                 label = { Text("YouTube Music") },
                 colors = FilterChipDefaults.filterChipColors(
@@ -115,7 +131,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 )
             )
             FilterChip(
-                selected = uiState.selectedSource == MusicSource.SPOTIFY,
+                selected = source == MusicSource.SPOTIFY,
                 onClick = { viewModel.selectSource(MusicSource.SPOTIFY) },
                 label = { Text("Spotify") },
                 colors = FilterChipDefaults.filterChipColors(
@@ -127,51 +143,35 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        when {
-            uiState.isLoading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        when (source) {
+            MusicSource.YOUTUBE_MUSIC ->
+                LoadStateContent(youtube, onRetry = viewModel::loadYoutubePlaylists) {
+                    YouTubeMusicContent(it)
                 }
-            }
-            uiState.error != null -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = uiState.error!!,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextButton(onClick = {
-                        when (uiState.selectedSource) {
-                            MusicSource.YOUTUBE_MUSIC -> viewModel.loadYoutubePlaylists()
-                            MusicSource.SPOTIFY -> viewModel.loadSpotifyPlaylists()
+            MusicSource.SPOTIFY -> when (loggedIn) {
+                null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = SpotifyGreen)
+                }
+                false -> CenteredAction(
+                    message = loginError ?: "Log in to see workout playlists",
+                    buttonText = "Log in with Spotify",
+                    buttonColor = SpotifyGreen,
+                    onClick = {
+                        (context as? Activity)?.let { activity ->
+                            viewModel.loginToSpotify(activity, loginLauncher::launch)
                         }
-                    }) {
-                        Text("Retry")
                     }
-                }
-            }
-            uiState.selectedSource == MusicSource.YOUTUBE_MUSIC -> {
-                YouTubeMusicContent(uiState.youtubePlaylists)
-            }
-            uiState.selectedSource == MusicSource.SPOTIFY -> {
-                val activity = LocalContext.current as? Activity
-                SpotifyContent(
-                    playlists = uiState.spotifyPlaylists,
+                )
+                true -> SpotifyContent(
+                    playlists = spotify,
+                    onRetry = viewModel::loadSpotifyPlaylists,
                     connectionState = spotifyState,
                     isPlaying = isPlaying,
                     currentPlaylistId = currentPlaylistId,
-                    onConnect = { viewModel.connectSpotify() },
-                    onPlay = { viewModel.playSpotifyPlaylist(it) },
-                    onToggle = { viewModel.toggleSpotifyPlayback() },
-                    onAuthLogin = { activity?.let { viewModel.spotifyManager.openAuthLogin(it) } },
-                    onGetSpotify = {
-                        viewModel.spotifyManager.getSpotifyInstallIntent()
-                    }
+                    onConnect = viewModel::connectSpotify,
+                    onPlay = viewModel::playSpotifyPlaylist,
+                    onToggle = viewModel::toggleSpotifyPlayback,
+                    onGetSpotify = viewModel::spotifyInstallIntent
                 )
             }
         }
@@ -269,14 +269,14 @@ private fun YouTubeMusicContent(playlists: List<PlaylistDto>) {
 
 @Composable
 private fun SpotifyContent(
-    playlists: List<SpotifyPlaylistItem>,
+    playlists: LoadState<List<SpotifyPlaylistItem>>,
+    onRetry: () -> Unit,
     connectionState: SpotifyConnectionState,
     isPlaying: Boolean,
     currentPlaylistId: String?,
     onConnect: () -> Unit,
     onPlay: (String) -> Unit,
     onToggle: () -> Unit,
-    onAuthLogin: () -> Unit,
     onGetSpotify: () -> Intent
 ) {
     val context = LocalContext.current
@@ -321,20 +321,22 @@ private fun SpotifyContent(
             }
         }
         SpotifyConnectionState.CONNECTED -> {
-            if (playlists.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Loading workout playlists...", style = MaterialTheme.typography.bodyLarge)
-                }
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(playlists, key = { it.id }) { playlist ->
-                        SpotifyPlaylistCard(
-                            playlist = playlist,
-                            isCurrentlyPlaying = currentPlaylistId == playlist.id,
-                            isPlaying = isPlaying,
-                            onPlay = { onPlay(playlist.id) },
-                            onToggle = onToggle
-                        )
+            LoadStateContent(playlists, onRetry) { items ->
+                if (items.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("No workout playlists found", style = MaterialTheme.typography.bodyLarge)
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(items, key = { it.id }) { playlist ->
+                            SpotifyPlaylistCard(
+                                playlist = playlist,
+                                isCurrentlyPlaying = currentPlaylistId == playlist.id,
+                                isPlaying = isPlaying,
+                                onPlay = { onPlay(playlist.id) },
+                                onToggle = onToggle
+                            )
+                        }
                     }
                 }
             }

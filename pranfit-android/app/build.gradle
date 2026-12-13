@@ -53,7 +53,6 @@ android {
             applicationIdSuffix ".debug"
             manifestPlaceholders["redirectSchemeName"] = "com.pg.pranfit.debug"
             buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"3a1aeec1bb204566acf18f9f34561730\""
-            buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "http://192.168.1.15:8080/"}\""
             buildConfigField "String", "SPOTIFY_REDIRECT_URI", "\"com.pg.pranfit.debug://callback\""
         }
     }
@@ -129,7 +128,7 @@ dependencies {
 
     // Spotify SDK
     implementation files('libs/spotify-app-remote-release-0.8.0.aar')
-    implementation 'com.spotify.android:auth:2.1.0'
+    implementation 'com.spotify.android:auth:5.0.0'
     implementation 'com.google.code.gson:gson:2.11.0'
     implementation 'androidx.browser:browser:1.8.0'
 

@@ -15,24 +15,22 @@ import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
+import com.spotify.sdk.android.auth.PKCEInformationFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
+import retrofit2.HttpException
 
 @Singleton
 class SpotifyManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val spotifyApi: SpotifyApi
 ) {
-    companion object {
-        const val SPOTIFY_AUTH_REQUEST_CODE = 1337
-    }
-
     private var spotifyAppRemote: SpotifyAppRemote? = null
 
     private val _connectionState = MutableStateFlow(SpotifyConnectionState.DISCONNECTED)
@@ -44,7 +42,11 @@ class SpotifyManager @Inject constructor(
     private val _currentPlaylistId = MutableStateFlow<String?>(null)
     val currentPlaylistId: StateFlow<String?> = _currentPlaylistId
 
+    private val _loginError = MutableStateFlow<String?>(null)
+    val loginError: StateFlow<String?> = _loginError
+
     private val dataStore = context.dataStore
+    private val verifierKey = stringPreferencesKey("spotify_code_verifier")
 
     private val accessTokenKey = stringPreferencesKey("spotify_access_token")
     private val refreshTokenKey = stringPreferencesKey("spotify_refresh_token")
@@ -55,6 +57,8 @@ class SpotifyManager @Inject constructor(
     }
 
     fun connectToSpotify() {
+        val current = _connectionState.value
+        if (current == SpotifyConnectionState.CONNECTING || current == SpotifyConnectionState.CONNECTED) return
         _connectionState.value = SpotifyConnectionState.CONNECTING
         val connectionParams = ConnectionParams.Builder(BuildConfig.SPOTIFY_CLIENT_ID)
             .setRedirectUri(BuildConfig.SPOTIFY_REDIRECT_URI)
@@ -112,62 +116,67 @@ class SpotifyManager @Inject constructor(
         }
     }
 
-    fun openAuthLogin(activity: Activity) {
+    // Authorization Code with PKCE: an app can't keep a client secret.
+    suspend fun createLoginIntent(activity: Activity): Intent {
+        _loginError.value = null
+        val pkce = PKCEInformationFactory.create()
+        dataStore.edit { it[verifierKey] = pkce.verifier }
         val request = AuthorizationRequest.Builder(
             BuildConfig.SPOTIFY_CLIENT_ID,
             AuthorizationResponse.Type.CODE,
             BuildConfig.SPOTIFY_REDIRECT_URI
         )
             .setScopes(arrayOf("playlist-modify-public", "user-read-private", "app-remote-control"))
+            .setPkceInformation(pkce)
             .build()
-
-        AuthorizationClient.openLoginActivity(activity, SPOTIFY_AUTH_REQUEST_CODE, request)
+        return AuthorizationClient.createLoginActivityIntent(activity, request)
     }
 
-    suspend fun handleAuthResponse(response: AuthorizationResponse): Boolean {
-        return when (response.type) {
-            AuthorizationResponse.Type.CODE -> {
-                exchangeCodeForToken(response.code)
-            }
+    suspend fun handleAuthResponse(response: AuthorizationResponse) {
+        when (response.type) {
+            AuthorizationResponse.Type.CODE -> exchangeCodeForToken(response.code.orEmpty())
             AuthorizationResponse.Type.ERROR -> {
                 Log.e("SpotifyManager", "Auth error: ${response.error}")
-                false
+                _loginError.value = "Spotify login failed: ${response.error}"
             }
-            else -> false
+            else -> _loginError.value = "Spotify login was not completed"
         }
     }
 
-    private suspend fun exchangeCodeForToken(code: String): Boolean {
-        return try {
-            val fields = mapOf(
-                "client_id" to BuildConfig.SPOTIFY_CLIENT_ID,
-                "grant_type" to "authorization_code",
-                "code" to code,
-                "redirect_uri" to BuildConfig.SPOTIFY_REDIRECT_URI
+    private suspend fun exchangeCodeForToken(code: String) {
+        try {
+            val verifier = dataStore.data.first()[verifierKey] ?: error("Missing PKCE verifier")
+            saveToken(
+                spotifyApi.getToken(
+                    mapOf(
+                        "client_id" to BuildConfig.SPOTIFY_CLIENT_ID,
+                        "grant_type" to "authorization_code",
+                        "code" to code,
+                        "redirect_uri" to BuildConfig.SPOTIFY_REDIRECT_URI,
+                        "code_verifier" to verifier
+                    )
+                )
             )
-            val tokenResponse = spotifyApi.getToken(fields)
-            saveToken(tokenResponse)
-            true
+            dataStore.edit { it.remove(verifierKey) }
         } catch (e: Exception) {
             Log.e("SpotifyManager", "Token exchange failed", e)
-            false
+            _loginError.value = "Spotify login failed. Please try again."
         }
     }
 
+    // Throws on failure, so an error is never shown as "no playlists".
     suspend fun searchWorkoutPlaylists(): List<SpotifyPlaylistItem> {
-        val token = getStoredToken() ?: return emptyList()
-        return try {
+        suspend fun search(): List<SpotifyPlaylistItem> {
+            val token = getStoredToken() ?: error("Not logged in to Spotify")
             val response = spotifyApi.searchPlaylists(query = "workout", auth = token)
-            response.playlists?.items ?: emptyList()
-        } catch (e: Exception) {
-            Log.e("SpotifyManager", "Search failed, trying refresh", e)
-            if (refreshStoredToken()) {
-                val newToken = getStoredToken() ?: return emptyList()
-                val response = spotifyApi.searchPlaylists(query = "workout", auth = newToken)
-                response.playlists?.items ?: emptyList()
-            } else {
-                emptyList()
-            }
+            return response.playlists?.items?.filterNotNull().orEmpty()
+        }
+        return try {
+            search()
+        } catch (e: HttpException) {
+            if (e.code() != 401) throw e
+            refreshStoredToken()
+            search()
         }
     }
 
@@ -178,21 +187,30 @@ class SpotifyManager @Inject constructor(
         return "$tokenType $accessToken"
     }
 
-    private suspend fun refreshStoredToken(): Boolean {
-        val prefs = dataStore.data.first()
-        val refreshToken = prefs[refreshTokenKey] ?: return false
-        return try {
-            val fields = mapOf(
-                "client_id" to BuildConfig.SPOTIFY_CLIENT_ID,
-                "grant_type" to "refresh_token",
-                "refresh_token" to refreshToken
+    private suspend fun refreshStoredToken() {
+        val refreshToken = dataStore.data.first()[refreshTokenKey] ?: error("Not logged in to Spotify")
+        try {
+            saveToken(
+                spotifyApi.getToken(
+                    mapOf(
+                        "client_id" to BuildConfig.SPOTIFY_CLIENT_ID,
+                        "grant_type" to "refresh_token",
+                        "refresh_token" to refreshToken
+                    )
+                )
             )
-            val tokenResponse = spotifyApi.getToken(fields)
-            saveToken(tokenResponse)
-            true
-        } catch (e: Exception) {
-            Log.e("SpotifyManager", "Token refresh failed", e)
-            false
+        } catch (e: HttpException) {
+            // A rejected refresh token means logging in again.
+            if (e.code() == 400) logOut()
+            throw e
+        }
+    }
+
+    private suspend fun logOut() {
+        dataStore.edit {
+            it.remove(accessTokenKey)
+            it.remove(refreshTokenKey)
+            it.remove(tokenTypeKey)
         }
     }
 

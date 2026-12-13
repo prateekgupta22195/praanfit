@@ -1,5 +1,6 @@
 package com.pgworks.pranfit
 
+import org.springframework.web.util.HtmlUtils
 import com.pgworks.pranfit.db.table.Thumbnail
 import com.pgworks.pranfit.db.table.Video
 import com.pgworks.pranfit.model.search.Thumbnails
@@ -18,12 +19,15 @@ fun YoutubeSearchResult.toVideos(): List<Video> {
         val videoId = item.id?.videoId ?: return@mapNotNull null
         Video(
             id = videoId,
-            title = item.snippet?.title,
-            description = item.snippet?.description,
+            title = item.snippet?.title?.unescapeHtml(),
+            description = item.snippet?.description?.unescapeHtml(),
             publishedAt = item.snippet?.publishedAt,
-            channelTitle = item.snippet?.channelTitle,
+            channelTitle = item.snippet?.channelTitle?.unescapeHtml(),
             liveBroadcastContent = item.snippet?.liveBroadcastContent,
             thumbnails = item.snippet?.thumbnails?.toThumbnails() ?: mutableListOf()
         )
     } ?: emptyList()
 }
+
+// The search endpoint returns text HTML-escaped, e.g. &quot; for a quote mark.
+private fun String.unescapeHtml(): String = HtmlUtils.htmlUnescape(this)

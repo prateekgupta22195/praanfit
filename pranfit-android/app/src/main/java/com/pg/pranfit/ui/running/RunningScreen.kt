@@ -40,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
+import com.pg.pranfit.service.RunPhase
 import com.pg.pranfit.service.RunState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
@@ -66,7 +68,7 @@ import kotlinx.coroutines.tasks.await
 @Composable
 fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
-    var showHistory by remember { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     if (showHistory) {
         BackHandler { showHistory = false }
@@ -78,8 +80,7 @@ fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
         val location = rememberLocationAccess(onGranted = viewModel::startRun)
         RunningContent(
             uiState = uiState,
-            hasLocation = location.granted,
-            locationDenied = location.denied,
+            locationAccess = location.state,
             onStart = location.requestAndStart,
             onStop = viewModel::stopRun,
             onShowHistory = { showHistory = true }
@@ -90,8 +91,7 @@ fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
 @Composable
 private fun RunningContent(
     uiState: RunState,
-    hasLocation: Boolean,
-    locationDenied: Boolean,
+    locationAccess: LocationAccess,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onShowHistory: () -> Unit
@@ -101,6 +101,7 @@ private fun RunningContent(
     }
 
     val context = LocalContext.current
+    val hasLocation = locationAccess == LocationAccess.GRANTED
     val latest = uiState.routePoints.lastOrNull()
 
     LaunchedEffect(hasLocation) {
@@ -152,7 +153,7 @@ private fun RunningContent(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (locationDenied && !hasLocation) {
+            if (locationAccess == LocationAccess.DENIED) {
                 TextButton(
                     onClick = {
                         context.startActivity(
@@ -173,7 +174,13 @@ private fun RunningContent(
             }
 
             FloatingActionButton(
-                onClick = { if (uiState.isRunning) onStop() else onStart() },
+                onClick = {
+                    when (uiState.phase) {
+                        RunPhase.IDLE -> onStart()
+                        RunPhase.STARTING, RunPhase.TRACKING -> onStop()
+                        RunPhase.STOPPING -> Unit
+                    }
+                },
                 shape = CircleShape,
                 modifier = Modifier.size(72.dp),
                 containerColor = if (uiState.isRunning)
@@ -241,9 +248,10 @@ private fun StatItem(label: String, value: String) {
     }
 }
 
-private class LocationAccess(
-    val granted: Boolean,
-    val denied: Boolean,
+private enum class LocationAccess { NOT_ASKED, GRANTED, DENIED }
+
+private class LocationRequester(
+    val state: LocationAccess,
     val requestAndStart: () -> Unit
 )
 
@@ -252,25 +260,27 @@ private fun hasFineLocation(context: Context) = ContextCompat.checkSelfPermissio
 ) == PackageManager.PERMISSION_GRANTED
 
 @Composable
-private fun rememberLocationAccess(onGranted: () -> Unit): LocationAccess {
+private fun rememberLocationAccess(onGranted: () -> Unit): LocationRequester {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(hasFineLocation(context)) }
-    var denied by remember { mutableStateOf(false) }
+    fun current(otherwise: LocationAccess) =
+        if (hasFineLocation(context)) LocationAccess.GRANTED else otherwise
+
+    var state by rememberSaveable { mutableStateOf(current(LocationAccess.NOT_ASKED)) }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         // Steps are optional, location is not.
-        granted = hasFineLocation(context)
-        denied = !granted
-        if (granted) onGranted()
+        state = current(LocationAccess.DENIED)
+        if (state == LocationAccess.GRANTED) onGranted()
     }
+    // Permission can change in system settings while we're away.
     LifecycleResumeEffect(Unit) {
-        granted = hasFineLocation(context)
+        state = current(if (state == LocationAccess.GRANTED) LocationAccess.NOT_ASKED else state)
         onPauseOrDispose { }
     }
 
-    return LocationAccess(granted, denied) {
+    return LocationRequester(state) {
         val wanted = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)

@@ -18,7 +18,7 @@ interface SpotifyApi {
         @Query("q") query: String,
         @Query("type") type: String = "playlist",
         @Query("market") market: String = "from_token",
-        @Query("limit") limit: Int = 30,
+        @Query("limit") limit: Int = 10,
         @Header("Authorization") auth: String
     ): SpotifySearchResponse
 }

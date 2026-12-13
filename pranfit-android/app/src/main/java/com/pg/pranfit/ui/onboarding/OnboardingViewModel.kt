@@ -4,16 +4,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pg.pranfit.data.preferences.AppPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+enum class AppState { LOADING, ONBOARDING, MAIN }
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val prefs: AppPreferences
 ) : ViewModel() {
 
-    val onboardingCompleted: Flow<Boolean> = prefs.onboardingCompleted
+    val appState: StateFlow<AppState> = prefs.onboardingCompleted
+        .map { if (it) AppState.MAIN else AppState.ONBOARDING }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppState.LOADING)
 
     fun completeOnboarding(gender: String, weight: Float) {
         viewModelScope.launch {

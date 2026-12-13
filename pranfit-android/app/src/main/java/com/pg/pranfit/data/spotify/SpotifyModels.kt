@@ -15,19 +15,19 @@ data class SpotifySearchResponse(
 )
 
 data class SpotifyPlaylists(
-    val items: List<SpotifyPlaylistItem>
+    val items: List<SpotifyPlaylistItem?>?
 )
 
 data class SpotifyPlaylistItem(
     val id: String,
     val name: String,
     val description: String? = null,
-    val images: List<SpotifyImage> = emptyList(),
+    val images: List<SpotifyImage>? = null,
     val owner: SpotifyOwner? = null,
     val tracks: SpotifyTracks? = null,
     @SerializedName("external_urls") val externalUrls: SpotifyExternalUrls? = null
 ) {
-    fun bestImageUrl(): String = images.maxByOrNull { it.width ?: 0 }?.url ?: ""
+    fun bestImageUrl(): String = images?.maxByOrNull { it.width ?: 0 }?.url ?: ""
     fun spotifyUri(): String = "spotify:playlist:$id"
     fun webUrl(): String = externalUrls?.spotify ?: "https://open.spotify.com/playlist/$id"
 }

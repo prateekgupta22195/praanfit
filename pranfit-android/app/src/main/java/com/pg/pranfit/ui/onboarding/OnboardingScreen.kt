@@ -1,5 +1,6 @@
 package com.pg.pranfit.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,11 +33,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+private enum class OnboardingStep { GENDER, WEIGHT }
+
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel) {
-    var step by remember { mutableStateOf(0) }
-    var selectedGender by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf("70") }
+    var step by rememberSaveable { mutableStateOf(OnboardingStep.GENDER) }
+    var selectedGender by rememberSaveable { mutableStateOf("") }
+    var weight by rememberSaveable { mutableStateOf("70") }
+
+    BackHandler(enabled = step == OnboardingStep.WEIGHT) { step = OnboardingStep.GENDER }
 
     Column(
         modifier = Modifier
@@ -71,12 +77,12 @@ fun OnboardingScreen(viewModel: OnboardingViewModel) {
         Spacer(modifier = Modifier.height(48.dp))
 
         when (step) {
-            0 -> GenderSelection(
+            OnboardingStep.GENDER -> GenderSelection(
                 selectedGender = selectedGender,
                 onGenderSelected = { selectedGender = it },
-                onNext = { step = 1 }
+                onNext = { step = OnboardingStep.WEIGHT }
             )
-            1 -> WeightEntry(
+            OnboardingStep.WEIGHT -> WeightEntry(
                 weight = weight,
                 onWeightChanged = { weight = it },
                 onComplete = {
