@@ -62,7 +62,7 @@ jobs:
           SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
         run: |
           set +e
-          SCP_OUTPUT=$(scp -i ~/.ssh/deploy_key nginx/pranfit.conf "$SSH_USER@$SSH_HOST:/tmp/pranfit.conf" 2>&1)
+          SCP_OUTPUT=$(scp -i ~/.ssh/deploy_key nginx/pranfit.conf nginx/pranfit-redirects.conf "$SSH_USER@$SSH_HOST:/tmp/" 2>&1)
           SCP_STATUS=$?
           set -e
           echo "$SCP_OUTPUT"
@@ -77,7 +77,10 @@ jobs:
           REMOTE_OUTPUT=$(ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" '
             set -e
             sudo cp /tmp/pranfit.conf /etc/nginx/sites-enabled/pranfit
-            rm -f /tmp/pranfit.conf
+            if [ -f /tmp/pranfit-redirects.conf ]; then
+              sudo cp /tmp/pranfit-redirects.conf /etc/nginx/sites-enabled/pranfit-redirects
+            fi
+            rm -f /tmp/pranfit.conf /tmp/pranfit-redirects.conf
             sudo nginx -t
             sudo systemctl reload nginx
             sudo nginx -T
