@@ -1,7 +1,7 @@
 package com.pg.pranfit.di
 
 import com.pg.pranfit.BuildConfig
-import com.pg.pranfit.data.remote.PranfitApi
+import com.pg.pranfit.data.remote.PraanFitApi
 import com.pg.pranfit.data.spotify.SpotifyApi
 import dagger.Module
 import dagger.Provides
@@ -47,8 +47,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun providePranfitApi(retrofit: Retrofit): PranfitApi =
-        retrofit.create(PranfitApi::class.java)
+    fun providePraanFitApi(retrofit: Retrofit): PraanFitApi =
+        retrofit.create(PraanFitApi::class.java)
 
     @Provides
     @Singleton

@@ -2,7 +2,7 @@ package com.pg.pranfit.di
 
 import android.content.Context
 import androidx.room.Room
-import com.pg.pranfit.data.local.PranfitDatabase
+import com.pg.pranfit.data.local.PraanFitDatabase
 import com.pg.pranfit.data.local.dao.LocationDao
 import com.pg.pranfit.data.local.dao.RaceDao
 import dagger.Module
@@ -18,14 +18,14 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): PranfitDatabase =
-        Room.databaseBuilder(context, PranfitDatabase::class.java, "pranfit_db")
+    fun provideDatabase(@ApplicationContext context: Context): PraanFitDatabase =
+        Room.databaseBuilder(context, PraanFitDatabase::class.java, "pranfit_db")
             .fallbackToDestructiveMigration()
             .build()
 
     @Provides
-    fun provideRaceDao(db: PranfitDatabase): RaceDao = db.raceDao()
+    fun provideRaceDao(db: PraanFitDatabase): RaceDao = db.raceDao()
 
     @Provides
-    fun provideLocationDao(db: PranfitDatabase): LocationDao = db.locationDao()
+    fun provideLocationDao(db: PraanFitDatabase): LocationDao = db.locationDao()
 }

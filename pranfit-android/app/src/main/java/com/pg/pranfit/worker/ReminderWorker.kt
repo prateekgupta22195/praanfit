@@ -18,7 +18,7 @@ class ReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        val title = inputData.getString("title") ?: "PranFit Reminder"
+        val title = inputData.getString("title") ?: "PraanFit Reminder"
         val message = inputData.getString("message") ?: "Time for a healthy break!"
 
         showNotification(title, message)

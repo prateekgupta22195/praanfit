@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import LandingPage from '@/components/LandingPage';
 
 export const metadata: Metadata = {
-  title: 'PranFit – Free Fitness Companion: Health Reminders, Running Tracker & Workouts',
+  title: 'PraanFit – Free Fitness Companion: Health Reminders, Running Tracker & Workouts',
   description:
-    'PranFit is your all-in-one fitness companion — smart health reminders, GPS running tracker, curated workout videos, and Spotify playlists. Free, no ads, privacy-first.',
+    'PraanFit is your all-in-one fitness companion — smart health reminders, GPS running tracker, curated workout videos, and Spotify playlists. Free, no ads, privacy-first.',
   keywords: [
     'fitness app',
     'health reminders',
@@ -20,15 +20,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: 'https://pranfit.app/',
-    siteName: 'PranFit',
-    title: 'PranFit – Free Fitness Companion App',
+    siteName: 'PraanFit',
+    title: 'PraanFit – Free Fitness Companion App',
     description:
       'Health reminders, GPS running tracker, workout videos & Spotify playlists. All free, no ads.',
     locale: 'en_US',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PranFit – Free Fitness Companion App',
+    title: 'PraanFit – Free Fitness Companion App',
     description:
       'Health reminders, GPS running tracker, workout videos & Spotify playlists. All free, no ads.',
   },

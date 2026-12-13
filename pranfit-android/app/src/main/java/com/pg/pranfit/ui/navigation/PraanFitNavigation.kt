@@ -7,7 +7,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.ui.graphics.vector.ImageVector
 
-enum class PranfitScreen(
+enum class PraanFitScreen(
     val route: String,
     val title: String,
     val icon: ImageVector
@@ -18,7 +18,7 @@ enum class PranfitScreen(
     PLAYLIST("playlist", "Music", Icons.Default.MusicNote);
 
     companion object {
-        fun fromRoute(route: String?): PranfitScreen =
+        fun fromRoute(route: String?): PraanFitScreen =
             entries.find { it.route == route } ?: HOME
     }
 }

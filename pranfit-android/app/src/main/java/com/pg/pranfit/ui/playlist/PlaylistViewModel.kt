@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pg.pranfit.data.remote.PranfitRepository
+import com.pg.pranfit.data.remote.PraanFitRepository
 import com.pg.pranfit.data.remote.model.PlaylistDto
 import com.pg.pranfit.data.spotify.SpotifyManager
 import com.pg.pranfit.data.spotify.SpotifyPlaylistItem
@@ -25,7 +25,7 @@ enum class MusicSource { SPOTIFY, YOUTUBE_MUSIC }
 
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
-    private val repository: PranfitRepository,
+    private val repository: PraanFitRepository,
     private val spotifyManager: SpotifyManager
 ) : ViewModel() {
 

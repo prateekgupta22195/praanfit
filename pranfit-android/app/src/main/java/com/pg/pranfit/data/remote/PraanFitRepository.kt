@@ -6,8 +6,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class PranfitRepository @Inject constructor(
-    private val api: PranfitApi
+class PraanFitRepository @Inject constructor(
+    private val api: PraanFitApi
 ) {
     suspend fun getAllVideos(): List<VideoDto> = api.getAllVideos()
 

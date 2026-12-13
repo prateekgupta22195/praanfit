@@ -7,10 +7,10 @@ import org.springframework.scheduling.annotation.EnableScheduling
 
 @SpringBootApplication
 @EnableScheduling
-class PranfitApplication
+class PraanFitApplication
 
 fun main(args: Array<String>) {
-    val logger = LoggerFactory.getLogger(PranfitApplication::class.java)
-    logger.info("Starting PranFit Backend...")
-    runApplication<PranfitApplication>(*args)
+    val logger = LoggerFactory.getLogger(PraanFitApplication::class.java)
+    logger.info("Starting PraanFit Backend...")
+    runApplication<PraanFitApplication>(*args)
 }

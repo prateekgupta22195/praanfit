@@ -1,4 +1,4 @@
-PranFit is your all-in-one fitness companion that helps you stay healthy throughout the day.
+PraanFit is your all-in-one fitness companion that helps you stay healthy throughout the day.
 
 HEALTH REMINDERS
 Set smart reminders to stay hydrated, rest your eyes, stretch your body, and take walks. Customize intervals for each reminder to fit your schedule.

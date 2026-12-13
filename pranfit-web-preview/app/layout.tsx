@@ -12,13 +12,13 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL('https://pranfit.app'),
   title: {
-    default: 'PranFit – Free Fitness Companion: Health Reminders, Running Tracker & Workouts',
+    default: 'PraanFit – Free Fitness Companion: Health Reminders, Running Tracker & Workouts',
     template: '%s',
   },
-  applicationName: 'PranFit',
+  applicationName: 'PraanFit',
   authors: [{ name: 'Prateek Gupta' }],
   creator: 'Prateek Gupta',
-  publisher: 'PranFit',
+  publisher: 'PraanFit',
   robots: {
     index: true,
     follow: true,

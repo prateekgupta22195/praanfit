@@ -60,7 +60,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel) {
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Welcome to PranFit",
+            text = "Welcome to PraanFit",
             style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center
         )

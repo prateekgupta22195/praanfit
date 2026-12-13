@@ -1,7 +1,5 @@
 package com.pg.pranfit.ui.videos
 
-import android.view.View
-import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,11 +26,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,9 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import com.pg.pranfit.data.remote.model.VideoDto
 import com.pg.pranfit.ui.common.LoadStateContent
@@ -55,8 +51,10 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.filterNotNull
 
 @Composable
-fun VideosScreen(viewModel: VideosViewModel = hiltViewModel()) {
+fun VideosScreen(player: SharedPlayer, viewModel: VideosViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
+
+    DisposableEffect(player) { onDispose { player.release() } }
 
     Column(
         modifier = Modifier
@@ -88,17 +86,17 @@ fun VideosScreen(viewModel: VideosViewModel = hiltViewModel()) {
                     Text("No videos available yet", style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
-                VideoFeed(videos)
+                VideoFeed(videos, player)
             }
         }
     }
 }
 
 @Composable
-private fun VideoFeed(videos: List<VideoDto>) {
+private fun VideoFeed(videos: List<VideoDto>, player: SharedPlayer) {
+    val context = LocalContext.current
     val listState = rememberLazyListState()
     var playingId by remember { mutableStateOf<String?>(null) }
-    val unplayable = remember { mutableStateListOf<String>() }
 
     // Choose once scrolling settles: the item more than half visible, nearest the centre.
     LaunchedEffect(listState, videos) {
@@ -132,48 +130,42 @@ private fun VideoFeed(videos: List<VideoDto>) {
         items(videos, key = { it.id }) { video ->
             VideoCard(
                 video = video,
-                playing = playingVisible && playingId == video.id && video.id !in unplayable,
-                onUnplayable = { unplayable.add(video.id) }
+                player = player,
+                playing = !player.expanded && playingVisible && playingId == video.id &&
+                    video.id !in player.unplayable,
+                onOpen = {
+                    playingId = video.id
+                    player.expand(context, video.id)
+                }
             )
         }
     }
 }
 
 @Composable
-private fun InlinePlayer(videoId: String, onUnplayable: () -> Unit) {
-    var player by remember { mutableStateOf<WebView?>(null) }
-
-    // Nothing may play while the list isn't on screen.
-    LifecycleResumeEffect(player) {
-        player?.onResume()
-        onPauseOrDispose { player?.onPause() }
+private fun InlinePlayer(videoId: String, player: SharedPlayer) {
+    val context = LocalContext.current
+    DisposableEffect(videoId) {
+        player.playInline(context, videoId)
+        // Scrolled away, not merely moved to full screen.
+        onDispose { if (!player.expanded) player.pause() }
     }
-
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            youTubeWebView(context, videoId, muted = true, onError = onUnplayable)
-                ?.also { player = it }
-                ?: View(context)
-        },
-        onRelease = { (it as? WebView)?.destroy() }
-    )
+    PlayerSlot(player, Modifier.fillMaxSize())
 }
 
 @Composable
-private fun VideoCard(video: VideoDto, playing: Boolean, onUnplayable: () -> Unit) {
-    val context = LocalContext.current
+private fun VideoCard(video: VideoDto, player: SharedPlayer, playing: Boolean, onOpen: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { context.startActivity(VideoPlayerActivity.intent(context, video.id)) }
+            .clickable(onClick = onOpen)
     ) {
         Column {
             // YouTube requires an embedded player to be at least 200dp each way.
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.fillMaxWidth().height(max(maxWidth * 9 / 16, 200.dp))) {
                     if (playing) {
-                        InlinePlayer(video.id, onUnplayable)
+                        InlinePlayer(video.id, player)
                     } else {
                         val thumbnailUrl = video.bestThumbnailUrl()
                         if (thumbnailUrl.isNotEmpty()) {

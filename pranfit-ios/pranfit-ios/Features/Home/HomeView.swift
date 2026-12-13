@@ -42,7 +42,7 @@ struct HomeView: View {
                     .padding(.vertical, 4)
                 }
             }
-            .navigationTitle("PranFit")
+            .navigationTitle("PraanFit")
         }
     }
 }

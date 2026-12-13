@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { BASE_URL, PLAY_STORE_URL } from '@/lib/links';
 
-export const SITE_NAME = 'PranFit';
+export const SITE_NAME = 'PraanFit';
 export const AUTHOR_NAME = 'Prateek Gupta';
 export const ORGANIZATION_ID = `${BASE_URL}/#organization`;
 export const WEBSITE_ID = `${BASE_URL}/#website`;

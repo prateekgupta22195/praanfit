@@ -12,15 +12,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = PranfitGreenNight,
+    primary = PraanFitGreenNight,
     onPrimary = Color.Black,
-    primaryContainer = PranfitGreenDark,
-    onPrimaryContainer = PranfitGreenLight,
-    secondary = PranfitBlueNight,
+    primaryContainer = PraanFitGreenDark,
+    onPrimaryContainer = PraanFitGreenLight,
+    secondary = PraanFitBlueNight,
     onSecondary = Color.Black,
     secondaryContainer = Color(0xFF1A3A5C),
-    onSecondaryContainer = PranfitBlueNight,
-    tertiary = PranfitOrangeNight,
+    onSecondaryContainer = PraanFitBlueNight,
+    tertiary = PraanFitOrangeNight,
     background = DarkBackground,
     onBackground = Color(0xFFE1E1E1),
     surface = DarkSurface,
@@ -30,17 +30,17 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = PranfitGreen,
+    primary = PraanFitGreen,
     onPrimary = Color.White,
-    primaryContainer = PranfitGreenLight,
-    onPrimaryContainer = PranfitGreenDark,
-    secondary = PranfitBlue,
+    primaryContainer = PraanFitGreenLight,
+    onPrimaryContainer = PraanFitGreenDark,
+    secondary = PraanFitBlue,
     onSecondary = Color.White,
-    tertiary = PranfitOrange
+    tertiary = PraanFitOrange
 )
 
 @Composable
-fun PranfitTheme(
+fun PraanFitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit

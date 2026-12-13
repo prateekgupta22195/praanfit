@@ -12,17 +12,18 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
-        android:name=".PranfitApplication"
+        android:name=".PraanFitApplication"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Pranfit">
+        android:theme="@style/Theme.PraanFit">
 
         <activity
             android:name=".ui.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true"
-            android:theme="@style/Theme.Pranfit">
+            android:theme="@style/Theme.PraanFit">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -40,17 +41,12 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.videos.VideoPlayerActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
-            android:exported="false" />
-
         <service
             android:name=".service.LocationForegroundService"
             android:foregroundServiceType="location"
             android:exported="false" />
 
-        <!-- WorkManager must use the Hilt factory from PranfitApplication -->
+        <!-- WorkManager must use the Hilt factory from PraanFitApplication -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

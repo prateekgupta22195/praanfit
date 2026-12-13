@@ -14,7 +14,7 @@ struct OnboardingView: View {
                 .font(.system(size: 60))
                 .foregroundStyle(.green)
 
-            Text("Welcome to PranFit")
+            Text("Welcome to PraanFit")
                 .font(.largeTitle)
                 .bold()
 

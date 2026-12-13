@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# One-time server setup for PranFit on a VPS that already runs freememory.
+# One-time server setup for PraanFit on a VPS that already runs freememory.
 # Run as the deploy user (with sudo access).
 set -euo pipefail
 
-echo "=== PranFit Server Setup ==="
+echo "=== PraanFit Server Setup ==="
 
 # 1. Install Docker if missing
 if ! command -v docker &>/dev/null; then

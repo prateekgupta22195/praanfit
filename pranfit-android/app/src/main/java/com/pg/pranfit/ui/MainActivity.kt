@@ -14,21 +14,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.pg.pranfit.ui.home.HomeScreen
-import com.pg.pranfit.ui.navigation.PranfitScreen
+import com.pg.pranfit.ui.navigation.PraanFitScreen
 import com.pg.pranfit.ui.onboarding.AppState
 import com.pg.pranfit.ui.onboarding.OnboardingScreen
 import com.pg.pranfit.ui.onboarding.OnboardingViewModel
 import com.pg.pranfit.ui.playlist.PlaylistScreen
 import com.pg.pranfit.ui.running.RunningScreen
-import com.pg.pranfit.ui.theme.PranfitTheme
+import com.pg.pranfit.ui.theme.PraanFitTheme
+import com.pg.pranfit.ui.videos.ExpandedPlayer
+import com.pg.pranfit.ui.videos.SharedPlayer
 import com.pg.pranfit.ui.videos.VideosScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -39,15 +43,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            PranfitTheme {
-                PranfitApp()
+            PraanFitTheme {
+                PraanFitApp()
             }
         }
     }
 }
 
 @Composable
-fun PranfitApp() {
+fun PraanFitApp() {
     val onboardingViewModel: OnboardingViewModel = hiltViewModel()
     val appState by onboardingViewModel.appState.collectAsState()
 
@@ -64,10 +68,17 @@ fun MainContent() {
     val currentBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStack?.destination?.route
 
+    val player = remember { SharedPlayer() }
+    // Nothing may play while the app isn't on screen.
+    LifecycleResumeEffect(player) {
+        player.onHostResume()
+        onPauseOrDispose { player.onHostPause() }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            PranfitBottomBar(
+            PraanFitBottomBar(
                 currentRoute = currentRoute,
                 onNavigate = { screen ->
                     navController.navigate(screen.route) {
@@ -79,20 +90,22 @@ fun MainContent() {
             )
         }
     ) { innerPadding ->
-        PranfitNavHost(
+        PraanFitNavHost(
             navController = navController,
+            player = player,
             modifier = Modifier.padding(innerPadding)
         )
     }
+    ExpandedPlayer(player)
 }
 
 @Composable
-fun PranfitBottomBar(
+fun PraanFitBottomBar(
     currentRoute: String?,
-    onNavigate: (PranfitScreen) -> Unit
+    onNavigate: (PraanFitScreen) -> Unit
 ) {
     NavigationBar {
-        PranfitScreen.entries.forEach { screen ->
+        PraanFitScreen.entries.forEach { screen ->
             NavigationBarItem(
                 icon = { Icon(screen.icon, contentDescription = screen.title) },
                 label = { Text(screen.title) },
@@ -104,18 +117,19 @@ fun PranfitBottomBar(
 }
 
 @Composable
-fun PranfitNavHost(
+fun PraanFitNavHost(
     navController: NavHostController,
+    player: SharedPlayer,
     modifier: Modifier = Modifier
 ) {
     NavHost(
         navController = navController,
-        startDestination = PranfitScreen.HOME.route,
+        startDestination = PraanFitScreen.HOME.route,
         modifier = modifier
     ) {
-        composable(PranfitScreen.HOME.route) { HomeScreen() }
-        composable(PranfitScreen.VIDEOS.route) { VideosScreen() }
-        composable(PranfitScreen.RUNNING.route) { RunningScreen() }
-        composable(PranfitScreen.PLAYLIST.route) { PlaylistScreen() }
+        composable(PraanFitScreen.HOME.route) { HomeScreen() }
+        composable(PraanFitScreen.VIDEOS.route) { VideosScreen(player) }
+        composable(PraanFitScreen.RUNNING.route) { RunningScreen() }
+        composable(PraanFitScreen.PLAYLIST.route) { PlaylistScreen() }
     }
 }

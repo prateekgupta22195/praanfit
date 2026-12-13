@@ -46,5 +46,5 @@ tasks.withType<KotlinCompile> {
 }
 
 application {
-    mainClass.set("com.pgworks.pranfit.PranfitApplicationKt")
+    mainClass.set("com.pgworks.pranfit.PraanFitApplicationKt")
 }

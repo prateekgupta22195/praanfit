@@ -3,8 +3,8 @@ import Image from 'next/image';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Privacy Policy – PranFit',
-  description: 'PranFit privacy policy. Learn how we handle your data — locally stored, no accounts, no tracking.',
+  title: 'Privacy Policy – PraanFit',
+  description: 'PraanFit privacy policy. Learn how we handle your data — locally stored, no accounts, no tracking.',
   path: '/privacy',
 });
 
@@ -14,8 +14,8 @@ export default function PrivacyPolicy() {
       <header className="header">
         <div className="container">
           <a href="/" className="logo">
-            <Image src="/logo.svg" alt="PranFit" width={40} height={40} />
-            <span className="logo-name">PranFit</span>
+            <Image src="/logo.svg" alt="PraanFit" width={40} height={40} />
+            <span className="logo-name">PraanFit</span>
           </a>
         </div>
       </header>
@@ -28,14 +28,14 @@ export default function PrivacyPolicy() {
           <section>
             <h2>Overview</h2>
             <p>
-              PranFit is committed to your privacy. This policy explains how we handle
+              PraanFit is committed to your privacy. This policy explains how we handle
               your data when you use our mobile application.
             </p>
           </section>
 
           <section>
             <h2>Data Collection</h2>
-            <p>PranFit collects minimal data required for the app to function:</p>
+            <p>PraanFit collects minimal data required for the app to function:</p>
             <ul>
               <li>Your onboarding preferences (gender, weight) are stored locally on your device.</li>
               <li>Running data (routes, steps, duration) is stored locally on your device.</li>
@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2>Location Data</h2>
             <p>
-              PranFit uses your device&apos;s GPS to track running routes. Location data is
+              PraanFit uses your device&apos;s GPS to track running routes. Location data is
               stored only on your device and is never transmitted to our servers or any
               third party.
             </p>
@@ -56,7 +56,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2>Third-Party Services</h2>
             <p>
-              PranFit integrates with third-party services that have their own privacy
+              PraanFit integrates with third-party services that have their own privacy
               policies:
             </p>
             <ul>
@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2>Children&apos;s Privacy</h2>
             <p>
-              PranFit is not directed at children under 13. We do not knowingly collect
+              PraanFit is not directed at children under 13. We do not knowingly collect
               any data from children.
             </p>
           </section>
@@ -97,7 +97,7 @@ export default function PrivacyPolicy() {
 
       <footer className="footer">
         <div className="container">
-          <p>&copy; {new Date().getFullYear()} PranFit. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved.</p>
           <div className="footer-links">
             <a href="/privacy">Privacy Policy</a>
             <a href="/terms">Terms of Service</a>

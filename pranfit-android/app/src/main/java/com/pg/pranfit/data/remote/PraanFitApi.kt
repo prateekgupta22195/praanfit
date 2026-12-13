@@ -5,7 +5,7 @@ import com.pg.pranfit.data.remote.model.VideoDto
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-interface PranfitApi {
+interface PraanFitApi {
 
     @GET("videos/all")
     suspend fun getAllVideos(): List<VideoDto>

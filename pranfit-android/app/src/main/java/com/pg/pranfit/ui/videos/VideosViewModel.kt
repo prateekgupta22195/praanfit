@@ -2,7 +2,7 @@ package com.pg.pranfit.ui.videos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pg.pranfit.data.remote.PranfitRepository
+import com.pg.pranfit.data.remote.PraanFitRepository
 import com.pg.pranfit.data.remote.model.VideoDto
 import com.pg.pranfit.ui.common.LoadState
 import com.pg.pranfit.ui.common.isBusy
@@ -15,7 +15,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class VideosViewModel @Inject constructor(
-    private val repository: PranfitRepository
+    private val repository: PraanFitRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<LoadState<List<VideoDto>>>(LoadState.Loading)

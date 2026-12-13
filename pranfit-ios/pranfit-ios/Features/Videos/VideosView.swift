@@ -8,12 +8,12 @@ struct VideoItem: Identifiable {
 
 struct VideosView: View {
     let videos: [VideoItem] = [
-        VideoItem(title: "Full Body Workout - 30 Min", channel: "PranFit"),
-        VideoItem(title: "Morning Yoga Routine", channel: "PranFit"),
-        VideoItem(title: "HIIT Cardio Blast", channel: "PranFit"),
-        VideoItem(title: "Stretching for Beginners", channel: "PranFit"),
-        VideoItem(title: "Core Strengthening", channel: "PranFit"),
-        VideoItem(title: "5 Minute Warm Up", channel: "PranFit")
+        VideoItem(title: "Full Body Workout - 30 Min", channel: "PraanFit"),
+        VideoItem(title: "Morning Yoga Routine", channel: "PraanFit"),
+        VideoItem(title: "HIIT Cardio Blast", channel: "PraanFit"),
+        VideoItem(title: "Stretching for Beginners", channel: "PraanFit"),
+        VideoItem(title: "Core Strengthening", channel: "PraanFit"),
+        VideoItem(title: "5 Minute Warm Up", channel: "PraanFit")
     ]
 
     var body: some View {

@@ -1,4 +1,4 @@
-# PranFit
+# PraanFit
 
 Your personal fitness companion. Health reminders, running tracker, workout videos, and curated playlists — all in one app.
 

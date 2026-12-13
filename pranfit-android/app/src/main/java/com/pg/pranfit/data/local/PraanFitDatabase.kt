@@ -12,7 +12,7 @@ import com.pg.pranfit.data.local.entity.RaceEntity
     version = 1,
     exportSchema = false
 )
-abstract class PranfitDatabase : RoomDatabase() {
+abstract class PraanFitDatabase : RoomDatabase() {
     abstract fun raceDao(): RaceDao
     abstract fun locationDao(): LocationDao
 }

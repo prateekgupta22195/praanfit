@@ -71,7 +71,7 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
             .padding(16.dp)
     ) {
         Text(
-            text = "PranFit",
+            text = "PraanFit",
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.primary
         )

@@ -226,7 +226,7 @@ class LocationForegroundService : Service(), SensorEventListener {
 
     private fun createNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("PranFit")
+            .setContentTitle("PraanFit")
             .setContentText("Tracking your run...")
             .setSmallIcon(R.drawable.ic_stat_runner)
             .setContentIntent(

@@ -48,7 +48,7 @@ fun youTubeWebView(
             fun onError(code: Int) {
                 Handler(Looper.getMainLooper()).post { onError() }
             }
-        }, "PranFit")
+        }, "PraanFit")
         // YouTube identifies embedding apps by a Referer built from the application id.
         loadDataWithBaseURL(
             "https://${BuildConfig.APPLICATION_ID}",
@@ -79,12 +79,11 @@ private fun playerPage(videoId: String, muted: Boolean) = """
       <script src="https://www.youtube.com/iframe_api"></script>
       <script>
         function onYouTubeIframeAPIReady() {
-          new YT.Player('player', {
+          window.player = new YT.Player('player', {
             videoId: '$videoId',
             playerVars: {
               autoplay: 1,
               playsinline: 1,
-              fs: ${if (muted) 0 else 1},
               origin: 'https://${BuildConfig.APPLICATION_ID}'
             },
             events: {
@@ -92,7 +91,7 @@ private fun playerPage(videoId: String, muted: Boolean) = """
                 if ($muted) event.target.mute();
                 event.target.playVideo();
               },
-              onError: function (event) { PranFit.onError(event.data); }
+              onError: function (event) { PraanFit.onError(event.data); }
             }
           });
         }

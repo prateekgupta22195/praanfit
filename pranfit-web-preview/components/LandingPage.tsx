@@ -94,17 +94,17 @@ const WHY_ITEMS = [
 ];
 
 const HOW_STEPS = [
-  { step: 1, title: 'Download & Set Up', desc: 'Install PranFit and enter your basic info — gender and weight — in a quick one-time setup.' },
+  { step: 1, title: 'Download & Set Up', desc: 'Install PraanFit and enter your basic info — gender and weight — in a quick one-time setup.' },
   { step: 2, title: 'Configure Reminders', desc: 'Toggle health reminders on or off and set intervals that fit your daily schedule.' },
   { step: 3, title: 'Track & Explore', desc: 'Start a run with GPS tracking, browse workout videos, or find a playlist to power your session.' },
 ];
 
 const FAQ_ITEMS = [
-  { q: 'Is PranFit really free?', a: 'Yes, PranFit is completely free with no ads, no subscriptions, and no in-app purchases.' },
-  { q: 'Does PranFit work offline?', a: 'Health reminders and running tracking work offline. Workout videos and playlists require an internet connection.' },
-  { q: 'What permissions does PranFit need?', a: 'Location permission for GPS running tracking and notification permission for health reminders. All data stays on your device.' },
-  { q: 'Is PranFit available on iOS?', a: 'PranFit is currently available on Android. An iOS version is in development and coming soon.' },
-  { q: 'How accurate is the step counter?', a: 'PranFit uses your device’s built-in step sensor for accurate counting during runs.' },
+  { q: 'Is PraanFit really free?', a: 'Yes, PraanFit is completely free with no ads, no subscriptions, and no in-app purchases.' },
+  { q: 'Does PraanFit work offline?', a: 'Health reminders and running tracking work offline. Workout videos and playlists require an internet connection.' },
+  { q: 'What permissions does PraanFit need?', a: 'Location permission for GPS running tracking and notification permission for health reminders. All data stays on your device.' },
+  { q: 'Is PraanFit available on iOS?', a: 'PraanFit is currently available on Android. An iOS version is in development and coming soon.' },
+  { q: 'How accurate is the step counter?', a: 'PraanFit uses your device’s built-in step sensor for accurate counting during runs.' },
   { q: 'Can I customize reminder intervals?', a: 'Yes, each of the four health reminders (hydration, eye rest, stretching, walking) has its own customizable interval.' },
 ];
 
@@ -113,7 +113,7 @@ export default function LandingPage() {
     <>
       <JsonLdScripts
         schemas={[
-          androidAppJsonLd('PranFit is your all-in-one fitness companion — health reminders, running tracker, workout videos, and curated playlists.'),
+          androidAppJsonLd('PraanFit is your all-in-one fitness companion — health reminders, running tracker, workout videos, and curated playlists.'),
           faqJsonLd(FAQ_ITEMS.map(({ q, a }) => ({ q, a }))),
         ]}
       />
@@ -122,8 +122,8 @@ export default function LandingPage() {
         <header className="header">
           <div className="container">
             <div className="logo">
-              <Image src="/logo.svg" alt="PranFit app icon" width={40} height={40} priority />
-              <span className="logo-name">PranFit</span>
+              <Image src="/logo.svg" alt="PraanFit app icon" width={40} height={40} priority />
+              <span className="logo-name">PraanFit</span>
             </div>
             <DownloadCta variant="badge" />
           </div>
@@ -194,7 +194,7 @@ export default function LandingPage() {
             <div className="container">
               <h2>Everything You Need</h2>
               <p className="features-subtitle">
-                From daily health habits to active workouts, PranFit has you covered.
+                From daily health habits to active workouts, PraanFit has you covered.
               </p>
               <div className="features-grid">
                 {FEATURES.map((feature) => (
@@ -217,7 +217,7 @@ export default function LandingPage() {
 
           <section className="why-section">
             <div className="container">
-              <h2>Why Choose PranFit</h2>
+              <h2>Why Choose PraanFit</h2>
               <div className="why-grid">
                 {WHY_ITEMS.map((item) => (
                   <div key={item.title} className="why-card">
@@ -269,7 +269,7 @@ export default function LandingPage() {
 
         <footer className="footer">
           <div className="container">
-            <p>&copy; {new Date().getFullYear()} PranFit. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved.</p>
             <div className="footer-links">
               <a href="/privacy">Privacy Policy</a>
               <a href="/terms">Terms of Service</a>

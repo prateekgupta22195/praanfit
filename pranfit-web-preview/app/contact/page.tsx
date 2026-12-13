@@ -3,8 +3,8 @@ import Image from 'next/image';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Contact – PranFit',
-  description: 'Get in touch with the PranFit team. Bug reports, feature requests, and feedback welcome.',
+  title: 'Contact – PraanFit',
+  description: 'Get in touch with the PraanFit team. Bug reports, feature requests, and feedback welcome.',
   path: '/contact',
 });
 
@@ -14,8 +14,8 @@ export default function Contact() {
       <header className="header">
         <div className="container">
           <a href="/" className="logo">
-            <Image src="/logo.svg" alt="PranFit" width={40} height={40} />
-            <span className="logo-name">PranFit</span>
+            <Image src="/logo.svg" alt="PraanFit" width={40} height={40} />
+            <span className="logo-name">PraanFit</span>
           </a>
         </div>
       </header>
@@ -72,7 +72,7 @@ export default function Contact() {
 
       <footer className="footer">
         <div className="container">
-          <p>&copy; {new Date().getFullYear()} PranFit. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved.</p>
           <div className="footer-links">
             <a href="/privacy">Privacy Policy</a>
             <a href="/terms">Terms of Service</a>

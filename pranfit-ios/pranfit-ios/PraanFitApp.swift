@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct PranfitApp: App {
+struct PraanFitApp: App {
     @AppStorage("onboardingCompleted") private var onboardingCompleted = false
 
     var body: some Scene {

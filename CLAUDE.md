@@ -1,16 +1,16 @@
 # pranfit
 
-Monorepo for the PranFit app (package `com.pg.pranfit`) and its supporting assets.
+Monorepo for the PraanFit app (package `com.pg.pranfit`) and its supporting assets.
 
 ---
 
 ## Product Specification
 
-> This section is platform-agnostic. Use it as the canonical spec when building PranFit for any new platform.
+> This section is platform-agnostic. Use it as the canonical spec when building PraanFit for any new platform.
 
 ### Purpose
 
-PranFit is a fitness companion app that helps users maintain healthy habits throughout their day and track their physical activity. It combines health reminders, a GPS running tracker, workout videos, and curated workout playlists in a single app.
+PraanFit is a fitness companion app that helps users maintain healthy habits throughout their day and track their physical activity. It combines health reminders, a GPS running tracker, workout videos, and curated workout playlists in a single app.
 
 ### Core Principles
 

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Page Not Found – PranFit',
+  title: 'Page Not Found – PraanFit',
   description: 'The page you are looking for does not exist.',
   path: '/404',
   noIndex: true,
@@ -15,8 +15,8 @@ export default function NotFound() {
       <header className="header">
         <div className="container">
           <a href="/" className="logo">
-            <Image src="/logo.svg" alt="PranFit" width={40} height={40} />
-            <span className="logo-name">PranFit</span>
+            <Image src="/logo.svg" alt="PraanFit" width={40} height={40} />
+            <span className="logo-name">PraanFit</span>
           </a>
         </div>
       </header>
@@ -36,7 +36,7 @@ export default function NotFound() {
 
       <footer className="footer">
         <div className="container">
-          <p>&copy; {new Date().getFullYear()} PranFit. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved.</p>
           <div className="footer-links">
             <a href="/privacy">Privacy Policy</a>
             <a href="/terms">Terms of Service</a>

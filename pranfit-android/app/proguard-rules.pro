@@ -1,4 +1,4 @@
-# Default ProGuard rules for PranFit
+# Default ProGuard rules for PraanFit
 
 # Keep Hilt
 -keep class dagger.hilt.** { *; }

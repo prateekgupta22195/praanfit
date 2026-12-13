@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'PranFit'
+rootProject.name = 'PraanFit'
 include ':app'

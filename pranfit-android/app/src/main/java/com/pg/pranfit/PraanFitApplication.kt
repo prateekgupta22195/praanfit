@@ -13,7 +13,7 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class PranfitApplication : Application(), Configuration.Provider {
+class PraanFitApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -24,7 +24,7 @@ class PranfitApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            ReminderScheduler.sync(this@PranfitApplication, prefs)
+            ReminderScheduler.sync(this@PraanFitApplication, prefs)
         }
     }
 
