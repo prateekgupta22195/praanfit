@@ -2,6 +2,7 @@ services:
   pranfit-db:
     image: postgres:16-alpine
     restart: unless-stopped
+    command: postgres -c shared_buffers=32MB -c max_connections=20
     environment:
       POSTGRES_DB: db_pranfit
       POSTGRES_USER: ${POSTGRES_USER:-pranfit}
@@ -13,7 +14,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 150M
           cpus: "0.5"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pranfit} -d db_pranfit"]
@@ -23,9 +24,7 @@ services:
       start_period: 10s
 
   pranfit-backend:
-    build:
-      context: ../pranfit-backend
-      dockerfile: Dockerfile
+    image: ghcr.io/prateekgupta22195/pranfit-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
       pranfit-db:
@@ -38,14 +37,15 @@ services:
       YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
       YOUTUBE_PLAYLIST_IDS: ${YOUTUBE_PLAYLIST_IDS:-}
       SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: -Xmx220m -XX:+UseSerialGC
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     networks:
       - pranfit-internal
     deploy:
       resources:
         limits:
-          memory: 768M
+          memory: 450M
           cpus: "1.0"
 
 volumes:
