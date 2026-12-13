@@ -1,62 +1,63 @@
 package com.pg.pranfit.ui.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingPeriodicWorkPolicy
 import com.pg.pranfit.data.preferences.AppPreferences
 import com.pg.pranfit.model.JobType
+import com.pg.pranfit.worker.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ReminderState(
     val jobType: JobType,
-    val enabled: Boolean = true,
-    val intervalMinutes: Int = 120
+    val enabled: Boolean,
+    val intervalMinutes: Int
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val prefs: AppPreferences
 ) : ViewModel() {
 
-    private val _reminders = MutableStateFlow<List<ReminderState>>(emptyList())
-    val reminders: StateFlow<List<ReminderState>> = _reminders
-
-    init {
-        loadReminders()
-    }
-
-    private fun loadReminders() {
-        viewModelScope.launch {
-            val states = JobType.entries.map { job ->
-                ReminderState(
-                    jobType = job,
-                    enabled = prefs.getReminderEnabled(job.jobName).first(),
-                    intervalMinutes = prefs.getReminderInterval(job.jobName).first()
-                )
+    val reminders: StateFlow<List<ReminderState>> = combine(
+        JobType.entries.map { job ->
+            combine(prefs.getReminderEnabled(job), prefs.getReminderInterval(job)) { enabled, interval ->
+                ReminderState(job, enabled, interval)
             }
-            _reminders.value = states
         }
-    }
+    ) { it.toList() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun toggleReminder(jobType: JobType, enabled: Boolean) {
         viewModelScope.launch {
-            prefs.setReminderEnabled(jobType.jobName, enabled)
-            _reminders.value = _reminders.value.map {
-                if (it.jobType == jobType) it.copy(enabled = enabled) else it
-            }
+            prefs.setReminderEnabled(jobType, enabled)
+            if (enabled) reschedule(jobType) else ReminderScheduler.cancel(context, jobType)
         }
     }
 
     fun updateInterval(jobType: JobType, intervalMinutes: Int) {
         viewModelScope.launch {
-            prefs.setReminderInterval(jobType.jobName, intervalMinutes)
-            _reminders.value = _reminders.value.map {
-                if (it.jobType == jobType) it.copy(intervalMinutes = intervalMinutes) else it
-            }
+            prefs.setReminderInterval(jobType, intervalMinutes)
+            if (prefs.getReminderEnabled(jobType).first()) reschedule(jobType)
         }
+    }
+
+    private suspend fun reschedule(jobType: JobType) {
+        ReminderScheduler.schedule(
+            context,
+            jobType,
+            prefs.getReminderInterval(jobType).first(),
+            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+        )
     }
 }

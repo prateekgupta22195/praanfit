@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pg.pranfit.model.JobType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,18 +44,22 @@ class AppPreferences @Inject constructor(
         context.dataStore.edit { it[Keys.WEIGHT] = weight }
     }
 
-    fun getReminderEnabled(jobName: String): Flow<Boolean> =
-        context.dataStore.data.map { it[booleanPreferencesKey("${jobName}_enabled")] ?: true }
+    fun getReminderEnabled(job: JobType): Flow<Boolean> =
+        context.dataStore.data.map {
+            it[booleanPreferencesKey("${job.jobName}_enabled")] ?: job.defaultEnabled
+        }
 
-    suspend fun setReminderEnabled(jobName: String, enabled: Boolean) {
-        context.dataStore.edit { it[booleanPreferencesKey("${jobName}_enabled")] = enabled }
+    suspend fun setReminderEnabled(job: JobType, enabled: Boolean) {
+        context.dataStore.edit { it[booleanPreferencesKey("${job.jobName}_enabled")] = enabled }
     }
 
-    fun getReminderInterval(jobName: String): Flow<Int> =
-        context.dataStore.data.map { it[intPreferencesKey("${jobName}_interval")] ?: 120 }
+    fun getReminderInterval(job: JobType): Flow<Int> =
+        context.dataStore.data.map {
+            it[intPreferencesKey("${job.jobName}_interval")] ?: job.defaultIntervalMinutes
+        }
 
-    suspend fun setReminderInterval(jobName: String, intervalMinutes: Int) {
-        context.dataStore.edit { it[intPreferencesKey("${jobName}_interval")] = intervalMinutes }
+    suspend fun setReminderInterval(job: JobType, intervalMinutes: Int) {
+        context.dataStore.edit { it[intPreferencesKey("${job.jobName}_interval")] = intervalMinutes }
     }
 
     private object Keys {

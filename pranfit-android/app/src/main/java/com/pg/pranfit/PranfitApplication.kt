@@ -3,6 +3,12 @@ package com.pg.pranfit
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.pg.pranfit.data.preferences.AppPreferences
+import com.pg.pranfit.worker.ReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -11,6 +17,16 @@ class PranfitApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+
+    @Inject
+    lateinit var prefs: AppPreferences
+
+    override fun onCreate() {
+        super.onCreate()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            ReminderScheduler.sync(this@PranfitApplication, prefs)
+        }
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
