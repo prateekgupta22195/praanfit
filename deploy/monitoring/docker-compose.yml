@@ -1,0 +1,27 @@
+# Beszel server monitoring. A separate compose project, so the backend deploy never touches it.
+# The dashboard listens on localhost only; open it through an SSH tunnel:
+#   ssh -L 8090:127.0.0.1:8090 <user>@<server>   then browse http://localhost:8090
+name: beszel
+
+services:
+  hub:
+    image: henrygd/beszel:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./data:/beszel_data
+      - ./socket:/beszel_socket
+    mem_limit: 100m
+
+  agent:
+    image: henrygd/beszel-agent:latest
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      LISTEN: /beszel_socket/beszel.sock
+      KEY: ${BESZEL_KEY:-}
+    volumes:
+      - ./socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 64m

@@ -37,7 +37,7 @@ services:
       YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
       YOUTUBE_PLAYLIST_IDS: ${YOUTUBE_PLAYLIST_IDS:-}
       SPRING_PROFILES_ACTIVE: prod
-      JAVA_TOOL_OPTIONS: -Xmx220m -XX:+UseSerialGC
+      JAVA_TOOL_OPTIONS: -Xmx220m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     ports:
       - "127.0.0.1:8080:8080"
     networks:
