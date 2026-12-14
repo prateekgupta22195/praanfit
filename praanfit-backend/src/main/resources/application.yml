@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: praanfit-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/db_praanfit}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    database: POSTGRESQL
+    show-sql: false
+    generate-ddl: true
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        jdbc:
+          lob:
+            non_contextual_creation: true
+
+server:
+  port: ${PORT:8080}
+
+praanfit:
+  youtube:
+    api-key: ${YOUTUBE_API_KEY:}
+    channel-ids:
+      - ${YOUTUBE_CHANNEL_ID:}
+    playlist-ids: ${YOUTUBE_PLAYLIST_IDS:}

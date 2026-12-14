@@ -1,37 +1,37 @@
 services:
-  pranfit-db:
+  praanfit-db:
     image: postgres:16-alpine
     restart: unless-stopped
     command: postgres -c shared_buffers=32MB -c max_connections=20
     environment:
-      POSTGRES_DB: db_pranfit
-      POSTGRES_USER: ${POSTGRES_USER:-pranfit}
+      POSTGRES_DB: db_praanfit
+      POSTGRES_USER: ${POSTGRES_USER:-praanfit}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - pranfit-pgdata:/var/lib/postgresql/data
+      - praanfit-pgdata:/var/lib/postgresql/data
     networks:
-      - pranfit-internal
+      - praanfit-internal
     deploy:
       resources:
         limits:
           memory: 150M
           cpus: "0.5"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pranfit} -d db_pranfit"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-praanfit} -d db_praanfit"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 10s
 
-  pranfit-backend:
-    image: ghcr.io/prateekgupta22195/pranfit-backend:${IMAGE_TAG:-latest}
+  praanfit-backend:
+    image: ghcr.io/prateekgupta22195/praanfit-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:
-      pranfit-db:
+      praanfit-db:
         condition: service_healthy
     environment:
-      DATABASE_URL: jdbc:postgresql://pranfit-db:5432/db_pranfit
-      DATABASE_USERNAME: ${POSTGRES_USER:-pranfit}
+      DATABASE_URL: jdbc:postgresql://praanfit-db:5432/db_praanfit
+      DATABASE_USERNAME: ${POSTGRES_USER:-praanfit}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
       YOUTUBE_CHANNEL_ID: ${YOUTUBE_CHANNEL_ID:-}
@@ -41,7 +41,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     networks:
-      - pranfit-internal
+      - praanfit-internal
     deploy:
       resources:
         limits:
@@ -49,9 +49,9 @@ services:
           cpus: "1.0"
 
 volumes:
-  pranfit-pgdata:
+  praanfit-pgdata:
     driver: local
 
 networks:
-  pranfit-internal:
+  praanfit-internal:
     driver: bridge

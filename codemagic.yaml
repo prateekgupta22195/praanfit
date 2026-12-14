@@ -8,8 +8,8 @@ workflows:
       groups:
         - app_store_connect
       vars:
-        XCODE_PROJECT: "pranfit-ios.xcodeproj"
-        XCODE_SCHEME: "pranfit-ios"
+        XCODE_PROJECT: "praanfit-ios.xcodeproj"
+        XCODE_SCHEME: "praanfit-ios"
         DEVELOPMENT_TEAM: "59QB947L58"
       xcode: latest
       cocoapods: default
@@ -39,30 +39,30 @@ workflows:
 
       - name: Set build number from Codemagic build number
         script: |
-          cd pranfit-ios
+          cd praanfit-ios
           agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "com.pg.praanfit") + 1))
 
       - name: Build iOS app
         script: |
-          cd pranfit-ios
+          cd praanfit-ios
           xcodebuild build -project "$XCODE_PROJECT" \
             -scheme "$XCODE_SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -destination generic/platform=iOS \
-            -archivePath build/pranfit-ios.xcarchive \
+            -archivePath build/praanfit-ios.xcarchive \
             archive
 
       - name: Export IPA
         script: |
-          cd pranfit-ios
+          cd praanfit-ios
           xcodebuild -exportArchive \
-            -archivePath build/pranfit-ios.xcarchive \
+            -archivePath build/praanfit-ios.xcarchive \
             -exportOptionsPlist exportOptions.plist \
             -exportPath build/ipa
 
     artifacts:
-      - pranfit-ios/build/ipa/*.ipa
+      - praanfit-ios/build/ipa/*.ipa
 
     publishing:
       app_store_connect:

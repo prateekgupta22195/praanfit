@@ -24,12 +24,12 @@ else
 fi
 
 # 3. Create web root for the static site
-sudo mkdir -p /var/www/pranfit
-sudo chown "$USER:$USER" /var/www/pranfit
-echo "Created /var/www/pranfit"
+sudo mkdir -p /var/www/praanfit
+sudo chown "$USER:$USER" /var/www/praanfit
+echo "Created /var/www/praanfit"
 
 # 4. Create deploy directory for Docker Compose
-DEPLOY_DIR="/opt/pranfit"
+DEPLOY_DIR="/opt/praanfit"
 sudo mkdir -p "$DEPLOY_DIR"
 sudo chown "$USER:$USER" "$DEPLOY_DIR"
 echo "Created $DEPLOY_DIR"
@@ -39,7 +39,7 @@ if [ ! -f "$DEPLOY_DIR/deploy/.env" ]; then
   mkdir -p "$DEPLOY_DIR/deploy"
   cat > "$DEPLOY_DIR/deploy/.env" <<'ENVEOF'
 # Fill in these values before starting the backend.
-POSTGRES_USER=pranfit
+POSTGRES_USER=praanfit
 POSTGRES_PASSWORD=CHANGE_ME
 
 YOUTUBE_API_KEY=
@@ -75,9 +75,9 @@ fi
 
 # 7. Deploy nginx config
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-NGINX_SRC="$SCRIPT_DIR/../pranfit-web-preview/nginx/pranfit.conf"
+NGINX_SRC="$SCRIPT_DIR/../praanfit-web-preview/nginx/praanfit.conf"
 if [ -f "$NGINX_SRC" ]; then
-  sudo cp "$NGINX_SRC" /etc/nginx/sites-enabled/pranfit
+  sudo cp "$NGINX_SRC" /etc/nginx/sites-enabled/praanfit
   sudo nginx -t && sudo systemctl reload nginx
   echo "nginx config deployed and reloaded."
 else

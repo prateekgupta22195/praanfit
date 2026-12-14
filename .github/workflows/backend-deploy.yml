@@ -5,14 +5,14 @@
 #   WEB_DEPLOY_SSH_KEY  — private key authorized on the server
 #   WEB_DEPLOY_HOST     — server hostname/IP
 #   WEB_DEPLOY_USER     — SSH user, with passwordless sudo for docker commands
-#   DEPLOY_DIR          — directory on the server holding deploy/, e.g. /opt/pranfit
-name: Deploy pranfit backend
+#   DEPLOY_DIR          — directory on the server holding deploy/, e.g. /opt/praanfit
+name: Deploy praanfit backend
 
 on:
   push:
     branches: [main]
     paths:
-      - 'pranfit-backend/**'
+      - 'praanfit-backend/**'
       - 'deploy/docker-compose.yml'
       - '.github/workflows/backend-deploy.yml'
   workflow_dispatch:
@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/prateekgupta22195/pranfit-backend
+  IMAGE: ghcr.io/prateekgupta22195/praanfit-backend
 
 jobs:
   deploy:
@@ -56,7 +56,7 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: pranfit-backend
+          context: praanfit-backend
           platforms: linux/amd64
           push: true
           tags: |
@@ -95,7 +95,7 @@ jobs:
             cd '$DEPLOY_DIR/deploy'
             export IMAGE_TAG='${{ github.sha }}'
             sudo IMAGE_TAG=\$IMAGE_TAG docker compose pull
-            sudo IMAGE_TAG=\$IMAGE_TAG docker compose up -d
+            sudo IMAGE_TAG=\$IMAGE_TAG docker compose up -d --remove-orphans
             # Old images would fill the small disk.
             sudo docker image prune -af
           "
@@ -113,6 +113,6 @@ jobs:
             sleep 10
           done
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
-            "cd '$DEPLOY_DIR/deploy' && sudo docker compose logs --tail=80 pranfit-backend"
+            "cd '$DEPLOY_DIR/deploy' && sudo docker compose logs --tail=80 praanfit-backend"
           echo "::error::Backend did not become healthy."
           exit 1

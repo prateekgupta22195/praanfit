@@ -1,24 +1,24 @@
 # Build the Next.js static export and deploy it to the nginx host via rsync over SSH.
-# Also syncs nginx/pranfit.conf to /etc/nginx/sites-enabled/pranfit and reloads nginx.
+# Also syncs nginx/praanfit.conf to /etc/nginx/sites-enabled/praanfit and reloads nginx.
 #
 # Repo secrets needed (same as freememory web deploy):
 #   WEB_DEPLOY_SSH_KEY  — private key authorized on the server (ed25519 recommended)
 #   WEB_DEPLOY_HOST     — server hostname/IP
 #   WEB_DEPLOY_USER     — SSH user, with passwordless sudo for nginx reload
-#   PRANFIT_WEB_PATH    — web root, e.g. /var/www/pranfit
-name: Deploy pranfit website
+#   PRAANFIT_WEB_PATH    — web root, e.g. /var/www/praanfit
+name: Deploy praanfit website
 
 on:
   push:
     branches: [main]
-    paths: ['pranfit-web-preview/**']
+    paths: ['praanfit-web-preview/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pranfit-web-deploy
+  group: praanfit-web-deploy
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: pranfit-web-preview
+        working-directory: praanfit-web-preview
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: pranfit-web-preview/package-lock.json
+          cache-dependency-path: praanfit-web-preview/package-lock.json
 
       - run: npm ci
       - run: npm run build
@@ -44,10 +44,10 @@ jobs:
           SSH_KEY: ${{ secrets.WEB_DEPLOY_SSH_KEY }}
           SSH_HOST: ${{ secrets.WEB_DEPLOY_HOST }}
           SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
-          TARGET_DIR: ${{ secrets.PRANFIT_WEB_PATH }}
+          TARGET_DIR: ${{ secrets.PRAANFIT_WEB_PATH }}
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$TARGET_DIR" ]; then
-            echo "::error::Missing one of WEB_DEPLOY_SSH_KEY / WEB_DEPLOY_HOST / WEB_DEPLOY_USER / PRANFIT_WEB_PATH secrets."
+            echo "::error::Missing one of WEB_DEPLOY_SSH_KEY / WEB_DEPLOY_HOST / WEB_DEPLOY_USER / PRAANFIT_WEB_PATH secrets."
             exit 1
           fi
           mkdir -p ~/.ssh
@@ -62,12 +62,12 @@ jobs:
           SSH_USER: ${{ secrets.WEB_DEPLOY_USER }}
         run: |
           set +e
-          SCP_OUTPUT=$(scp -i ~/.ssh/deploy_key nginx/pranfit.conf nginx/pranfit-redirects.conf "$SSH_USER@$SSH_HOST:/tmp/" 2>&1)
+          SCP_OUTPUT=$(scp -i ~/.ssh/deploy_key nginx/praanfit.conf nginx/praanfit-redirects.conf "$SSH_USER@$SSH_HOST:/tmp/" 2>&1)
           SCP_STATUS=$?
           set -e
           echo "$SCP_OUTPUT"
           if [ $SCP_STATUS -ne 0 ]; then
-            echo "::error::Could not copy nginx/pranfit.conf to $SSH_HOST:/tmp. Static site was still deployed, but nginx config was NOT touched."
+            echo "::error::Could not copy nginx/praanfit.conf to $SSH_HOST:/tmp. Static site was still deployed, but nginx config was NOT touched."
             exit 1
           fi
 
@@ -76,11 +76,11 @@ jobs:
           set +e
           REMOTE_OUTPUT=$(ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" '
             set -e
-            sudo cp /tmp/pranfit.conf /etc/nginx/sites-enabled/pranfit
-            if [ -f /tmp/pranfit-redirects.conf ]; then
-              sudo cp /tmp/pranfit-redirects.conf /etc/nginx/sites-enabled/pranfit-redirects
+            sudo cp /tmp/praanfit.conf /etc/nginx/sites-enabled/praanfit
+            if [ -f /tmp/praanfit-redirects.conf ]; then
+              sudo cp /tmp/praanfit-redirects.conf /etc/nginx/sites-enabled/praanfit-redirects
             fi
-            rm -f /tmp/pranfit.conf /tmp/pranfit-redirects.conf
+            rm -f /tmp/praanfit.conf /tmp/praanfit-redirects.conf
             sudo nginx -t
             sudo systemctl reload nginx
             sudo nginx -T
@@ -95,8 +95,8 @@ jobs:
           fi
 
           if ! echo "$REMOTE_OUTPUT" | grep -qF "$MARKER"; then
-            echo "::error::sites-enabled/pranfit was copied and nginx reloaded, but nginx -T does NOT contain '$MARKER'. Check for a conflicting server block."
+            echo "::error::sites-enabled/praanfit was copied and nginx reloaded, but nginx -T does NOT contain '$MARKER'. Check for a conflicting server block."
             exit 1
           fi
 
-          echo "Verified: pranfit.conf is live in nginx's active config on $SSH_HOST."
+          echo "Verified: praanfit.conf is live in nginx's active config on $SSH_HOST."

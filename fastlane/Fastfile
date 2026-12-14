@@ -25,12 +25,12 @@ platform :android do
   desc "Build release AAB and upload to internal testing track"
   lane :deploy_internal do
     gradle(
-      project_dir: "../pranfit-android",
+      project_dir: "../praanfit-android",
       task: "bundleRelease"
     )
     supply(
       track: "internal",
-      aab: "../pranfit-android/app/build/outputs/bundle/release/app-release.aab",
+      aab: "../praanfit-android/app/build/outputs/bundle/release/app-release.aab",
       changes_not_sent_for_review: true
     )
   end

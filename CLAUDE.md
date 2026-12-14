@@ -1,4 +1,4 @@
-# pranfit
+# praanfit
 
 Monorepo for the PraanFit app (package `com.pg.praanfit`) and its supporting assets.
 
@@ -96,7 +96,7 @@ Onboarding (first launch)
 > This is a **true monorepo**: Android, iOS, and web sources all live here as
 > regular tracked files. No git submodules.
 
-### `pranfit-android/`
+### `praanfit-android/`
 Android app built with Kotlin + Jetpack Compose + Material 3. Modernized stack:
 - **UI**: Jetpack Compose + Material 3 + Navigation Compose
 - **DI**: Hilt
@@ -108,14 +108,14 @@ Android app built with Kotlin + Jetpack Compose + Material 3. Modernized stack:
 - `app/build.gradle` — version code/name live here; bump both when releasing
 - Current version: `1.0.0` (versionCode 1)
 
-### `pranfit-ios/`
+### `praanfit-ios/`
 iOS app (SwiftUI, Xcode project). Minimum deployment: iOS 17.
-- `pranfit-ios/` — Swift source files organized by feature
-- `pranfit-ios.xcodeproj/` — Xcode project
+- `praanfit-ios/` — Swift source files organized by feature
+- `praanfit-ios.xcodeproj/` — Xcode project
 - Bundle ID: `com.pg.praanfit`, Development Team: `59QB947L58`
 - Built/published via Codemagic (`codemagic.yaml`) on macOS runners.
 
-### `pranfit-backend/`
+### `praanfit-backend/`
 Spring Boot 3.4 + Kotlin 2.1 backend API server. Fetches workout videos and playlists
 from the YouTube Data API v3, stores them in PostgreSQL, and serves them to the mobile apps.
 - **Stack**: Spring Boot 3.4.1, Kotlin 2.1.0, JPA/Hibernate, PostgreSQL, Retrofit (YouTube API)
@@ -127,10 +127,10 @@ from the YouTube Data API v3, stores them in PostgreSQL, and serves them to the 
 - **Cron**: Fetches latest videos from configured YouTube channels every 24h; playlists on startup.
 - **Config**: `application.yml` reads from env vars: `DATABASE_URL`, `DATABASE_USERNAME`,
   `DATABASE_PASSWORD`, `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID`, `YOUTUBE_PLAYLIST_IDS`.
-- Run with `./gradlew bootRun` (requires PostgreSQL running locally with `db_pranfit` database).
+- Run with `./gradlew bootRun` (requires PostgreSQL running locally with `db_praanfit` database).
 - Current version: `0.0.1-SNAPSHOT`
 
-### `pranfit-web-preview/`
+### `praanfit-web-preview/`
 **Next.js 15 (App Router) + React 19 + TypeScript** landing page / app preview site.
 - `app/page.tsx`, `app/layout.tsx` — main page + layout
 - Routes: `contact/`, `privacy/`, `terms/`
@@ -151,7 +151,7 @@ Single source of truth for store listing content.
 
 ### `deploy/`
 Docker Compose deployment for the backend on the production VPS.
-- `docker-compose.yml` — pranfit-backend + PostgreSQL containers with health checks and resource limits
+- `docker-compose.yml` — praanfit-backend + PostgreSQL containers with health checks and resource limits
 - `.env.example` — template for secrets (copy to `.env` on the server)
 - `server-setup.sh` — one-time server bootstrap: installs Docker, creates dirs, issues SSL certs
 
@@ -176,13 +176,13 @@ The VPS runs both freememory.app and praanfit.app, fully isolated:
 ┌─── VPS ──────────────────────────────────────────────┐
 │                                                      │
 │  nginx (host)                                        │
-│  ├── freememory.app → /var/www/freememory  (static)   │
-│  ├── praanfit.app    → /var/www/pranfit     (static)   │
-│  └── api.praanfit.app → proxy_pass :8080   (Docker)   │
+│  ├── freememory.app → /var/www/freememory  (static)  │
+│  ├── praanfit.app    → /var/www/praanfit    (static) │
+│  └── api.praanfit.app → proxy_pass :8080   (Docker)  │
 │                                                      │
-│  Docker Compose (/opt/pranfit/deploy/)                │
-│  ├── pranfit-backend  (Spring Boot, port 8080)       │
-│  └── pranfit-db       (PostgreSQL, internal only)    │
+│  Docker Compose (/opt/praanfit/deploy/)              │
+│  ├── praanfit-backend  (Spring Boot, port 8080)      │
+│  └── praanfit-db       (PostgreSQL, internal only)   │
 │                                                      │
 └──────────────────────────────────────────────────────┘
 ```

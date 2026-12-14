@@ -8,34 +8,34 @@ This is a monorepo containing all platforms:
 
 | Directory | Platform | Stack |
 |---|---|---|
-| `pranfit-android/` | Android | Kotlin + Jetpack Compose + Material 3 + Hilt |
-| `pranfit-ios/` | iOS | SwiftUI + Swift |
-| `pranfit-backend/` | Backend API | Spring Boot 3.4 + Kotlin 2.1 + PostgreSQL |
-| `pranfit-web-preview/` | Web | Next.js 15 + React 19 + TypeScript |
+| `praanfit-android/` | Android | Kotlin + Jetpack Compose + Material 3 + Hilt |
+| `praanfit-ios/` | iOS | SwiftUI + Swift |
+| `praanfit-backend/` | Backend API | Spring Boot 3.4 + Kotlin 2.1 + PostgreSQL |
+| `praanfit-web-preview/` | Web | Next.js 15 + React 19 + TypeScript |
 
 ## Getting Started
 
 ### Android
 ```bash
-cd pranfit-android
+cd praanfit-android
 ./gradlew assembleDebug
 ```
-Open `pranfit-android/` in Android Studio.
+Open `praanfit-android/` in Android Studio.
 
 ### iOS
-Open `pranfit-ios/pranfit-ios.xcodeproj` in Xcode. Requires Xcode 15.4+ and iOS 17.
+Open `praanfit-ios/praanfit-ios.xcodeproj` in Xcode. Requires Xcode 15.4+ and iOS 17.
 
 ### Backend
 ```bash
-cd pranfit-backend
-# Create PostgreSQL database: db_pranfit
+cd praanfit-backend
+# Create PostgreSQL database: db_praanfit
 # Set env vars: YOUTUBE_API_KEY, DATABASE_PASSWORD
 ./gradlew bootRun
 ```
 
 ### Web
 ```bash
-cd pranfit-web-preview
+cd praanfit-web-preview
 npm install
 npm run dev
 ```
@@ -44,7 +44,7 @@ npm run dev
 
 The VPS runs both freememory.app and praanfit.app, fully isolated:
 
-- **praanfit.app** — static Next.js site at `/var/www/pranfit`, served by nginx
+- **praanfit.app** — static Next.js site at `/var/www/praanfit`, served by nginx
 - **api.praanfit.app** — Spring Boot backend in Docker, reverse-proxied by nginx
 - **freememory.app** — untouched, independent nginx server block
 
@@ -52,7 +52,7 @@ The VPS runs both freememory.app and praanfit.app, fully isolated:
 
 ```bash
 # On the VPS:
-cd /path/to/pranfit
+cd /path/to/praanfit
 bash deploy/server-setup.sh
 ```
 
@@ -62,17 +62,17 @@ This installs Docker, creates directories, issues SSL certs, and deploys the ngi
 
 ```bash
 # On the VPS:
-cd /opt/pranfit/deploy
+cd /opt/praanfit/deploy
 # Edit .env with real credentials first
 docker compose up -d
-docker compose logs -f pranfit-backend
+docker compose logs -f praanfit-backend
 ```
 
 ### GitHub Actions (automatic)
 
 Pushes to `main` auto-deploy:
-- `pranfit-web-preview/**` changes → rsync static site + reload nginx
-- `pranfit-backend/**` changes → docker compose build + restart on server
+- `praanfit-web-preview/**` changes → rsync static site + reload nginx
+- `praanfit-backend/**` changes → docker compose build + restart on server
 
 ### Required GitHub repo secrets
 
@@ -81,8 +81,8 @@ Pushes to `main` auto-deploy:
 | `WEB_DEPLOY_SSH_KEY` | SSH private key authorized on the server |
 | `WEB_DEPLOY_HOST` | Server hostname/IP |
 | `WEB_DEPLOY_USER` | SSH user with sudo access |
-| `PRANFIT_WEB_PATH` | Web root, e.g. `/var/www/pranfit` |
-| `DEPLOY_DIR` | Backend deploy dir, e.g. `/opt/pranfit` |
+| `PRAANFIT_WEB_PATH` | Web root, e.g. `/var/www/praanfit` |
+| `DEPLOY_DIR` | Backend deploy dir, e.g. `/opt/praanfit` |
 
 ## CI/CD
 

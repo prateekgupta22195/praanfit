@@ -10,13 +10,13 @@ Thumbs.db
 .vscode/
 
 # Android
-pranfit-android/.gradle/
-pranfit-android/build/
-pranfit-android/app/build/
-pranfit-android/local.properties
-pranfit-android/captures/
-pranfit-android/.externalNativeBuild/
-pranfit-android/.cxx/
+praanfit-android/.gradle/
+praanfit-android/build/
+praanfit-android/app/build/
+praanfit-android/local.properties
+praanfit-android/captures/
+praanfit-android/.externalNativeBuild/
+praanfit-android/.cxx/
 *.apk
 *.aab
 *.ap_
@@ -24,23 +24,23 @@ pranfit-android/.cxx/
 *.class
 
 # iOS
-pranfit-ios/build/
-pranfit-ios/DerivedData/
-pranfit-ios/*.xcworkspace/xcuserdata/
-pranfit-ios/*.xcodeproj/xcuserdata/
-pranfit-ios/*.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
-pranfit-ios/Pods/
+praanfit-ios/build/
+praanfit-ios/DerivedData/
+praanfit-ios/*.xcworkspace/xcuserdata/
+praanfit-ios/*.xcodeproj/xcuserdata/
+praanfit-ios/*.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+praanfit-ios/Pods/
 
 # Web
-pranfit-web-preview/node_modules/
-pranfit-web-preview/.next/
-pranfit-web-preview/out/
-pranfit-web-preview/build/
+praanfit-web-preview/node_modules/
+praanfit-web-preview/.next/
+praanfit-web-preview/out/
+praanfit-web-preview/build/
 
 # Backend
-pranfit-backend/.gradle/
-pranfit-backend/build/
-pranfit-backend/out/
+praanfit-backend/.gradle/
+praanfit-backend/build/
+praanfit-backend/out/
 
 # Fastlane
 fastlane/report.xml
