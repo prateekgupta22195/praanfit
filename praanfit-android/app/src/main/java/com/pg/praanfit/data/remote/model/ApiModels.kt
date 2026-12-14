@@ -20,16 +20,3 @@ data class VideoDto(
     fun bestThumbnailUrl(): String =
         thumbnails.maxByOrNull { it.width }?.url ?: ""
 }
-
-data class PlaylistDto(
-    val id: String = "",
-    val title: String? = null,
-    val description: String? = null,
-    val publishedAt: String? = null,
-    val channelTitle: String? = null,
-    val thumbnails: List<ThumbnailDto> = emptyList(),
-    val videos: List<VideoDto>? = null
-) {
-    fun bestThumbnailUrl(): String =
-        thumbnails.maxByOrNull { it.width }?.url ?: ""
-}
