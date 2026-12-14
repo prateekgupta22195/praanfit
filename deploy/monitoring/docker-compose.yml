@@ -1,6 +1,6 @@
 # Beszel server monitoring. A separate compose project, so the backend deploy never touches it.
-# The dashboard listens on localhost only; open it through an SSH tunnel:
-#   ssh -L 8090:127.0.0.1:8090 <user>@<server>   then browse http://localhost:8090
+# The dashboard listens on localhost only; nginx serves it at https://monitor.praanfit.app
+# (see nginx-beszel.conf).
 name: beszel
 
 services:
@@ -9,6 +9,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8090:8090"
+    environment:
+      APP_URL: https://monitor.praanfit.app
     volumes:
       - ./data:/beszel_data
       - ./socket:/beszel_socket
