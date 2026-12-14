@@ -3,7 +3,6 @@ package com.pg.praanfit.ui.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingPeriodicWorkPolicy
 import com.pg.praanfit.data.preferences.AppPreferences
 import com.pg.praanfit.model.JobType
 import com.pg.praanfit.worker.ReminderScheduler
@@ -53,11 +52,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun reschedule(jobType: JobType) {
-        ReminderScheduler.schedule(
-            context,
-            jobType,
-            prefs.getReminderInterval(jobType).first(),
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
-        )
+        ReminderScheduler.schedule(context, jobType, prefs.getReminderInterval(jobType).first())
     }
 }

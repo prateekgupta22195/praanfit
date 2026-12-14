@@ -2,6 +2,7 @@ package com.pg.praanfit.ui.running
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
@@ -32,12 +35,15 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,15 +51,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.CameraMoveStartedReason
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
@@ -62,6 +75,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 import com.pg.praanfit.service.RunPhase
 import com.pg.praanfit.service.RunState
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 
@@ -77,7 +91,17 @@ fun RunningScreen(viewModel: RunningViewModel = hiltViewModel()) {
             onBack = { showHistory = false }
         )
     } else {
-        val location = rememberLocationAccess(onGranted = viewModel::startRun)
+        val startIfLocationOn = rememberLocationSettingsCheck(onReady = viewModel::startRun)
+        val location = rememberLocationAccess(onGranted = startIfLocationOn)
+        // Ask on opening the screen too: the map can't show the user while location is off.
+        val askForLocation = rememberLocationSettingsCheck(onReady = {})
+        var asked by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(location.state) {
+            if (location.state == LocationAccess.GRANTED && !asked) {
+                asked = true
+                askForLocation()
+            }
+        }
         RunningContent(
             uiState = uiState,
             locationAccess = location.state,
@@ -97,40 +121,69 @@ private fun RunningContent(
     onShowHistory: () -> Unit
 ) {
     val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(LatLng(0.0, 0.0), 15f)
+        // The whole world until we know where the user is.
+        position = CameraPosition.fromLatLngZoom(LatLng(20.0, 0.0), 1f)
     }
 
     val context = LocalContext.current
     val hasLocation = locationAccess == LocationAccess.GRANTED
-    val latest = uiState.routePoints.lastOrNull()
+    val latest = uiState.routePoints.lastOrNull()?.let { LatLng(it.first, it.second) }
+    var myLocation by remember { mutableStateOf<LatLng?>(null) }
+    // Turned off when the user drags the map, so we don't pull it away from them.
+    var following by rememberSaveable { mutableStateOf(true) }
+    var zoomed by remember { mutableStateOf(false) }
+    val target = latest ?: myLocation
 
+    // Keeps trying: the first fix often fails indoors or just after GPS is switched on.
     LaunchedEffect(hasLocation) {
-        if (hasLocation) {
-            currentLocation(context)?.let {
-                cameraPositionState.position = CameraPosition.fromLatLngZoom(it, 16f)
-            }
+        while (hasLocation && myLocation == null) {
+            myLocation = currentLocation(context)
+            if (myLocation == null) delay(3000)
         }
     }
-    LaunchedEffect(latest) {
-        latest?.let {
-            cameraPositionState.position =
-                CameraPosition.fromLatLngZoom(LatLng(it.first, it.second), 16f)
+    LaunchedEffect(cameraPositionState.isMoving) {
+        if (cameraPositionState.isMoving &&
+            cameraPositionState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE
+        ) {
+            following = false
         }
     }
+    LaunchedEffect(target, following) {
+        if (target != null && following) {
+            // Zoom in once, then keep whatever zoom the user chose.
+            val zoom = if (zoomed) cameraPositionState.position.zoom else 16f
+            cameraPositionState.position = CameraPosition.fromLatLngZoom(target, zoom)
+            zoomed = true
+        }
+    }
+
+    // The screen stays on while the map is showing, and locks as usual once you leave it.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // The map can stay blank after returning to the app, so give it a fresh view each time.
+    // The camera position lives outside it and carries over.
+    var mapGeneration by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { mapGeneration++ }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = cameraPositionState,
-            properties = MapProperties(isMyLocationEnabled = hasLocation),
-            uiSettings = MapUiSettings(zoomControlsEnabled = false)
-        ) {
-            if (uiState.routePoints.size >= 2) {
-                Polyline(
-                    points = uiState.routePoints.map { LatLng(it.first, it.second) },
-                    color = androidx.compose.ui.graphics.Color(0xFF4CAF50),
-                    width = 8f
-                )
+        key(mapGeneration) {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                properties = MapProperties(isMyLocationEnabled = hasLocation),
+                uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false)
+            ) {
+                if (uiState.routePoints.size >= 2) {
+                    Polyline(
+                        points = uiState.routePoints.map { LatLng(it.first, it.second) },
+                        color = androidx.compose.ui.graphics.Color(0xFF4CAF50),
+                        width = 8f
+                    )
+                }
             }
         }
 
@@ -145,6 +198,17 @@ private fun RunningContent(
                 contentDescription = "History",
                 tint = MaterialTheme.colorScheme.primary
             )
+        }
+
+        if (!following && hasLocation) {
+            SmallFloatingActionButton(
+                onClick = { following = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+            ) {
+                Icon(Icons.Default.MyLocation, contentDescription = "Follow my location")
+            }
         }
 
         Column(
@@ -292,9 +356,43 @@ private fun rememberLocationAccess(onGranted: () -> Unit): LocationRequester {
     }
 }
 
+/** A run with the phone's location switched off records nothing, so ask to turn it on first. */
+@Composable
+private fun rememberLocationSettingsCheck(onReady: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) {
+        if (it.resultCode == Activity.RESULT_OK) onReady()
+    }
+
+    return {
+        val request = LocationSettingsRequest.Builder()
+            .addLocationRequest(
+                LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L).build()
+            )
+            .build()
+        LocationServices.getSettingsClient(context)
+            .checkLocationSettings(request)
+            .addOnSuccessListener { onReady() }
+            .addOnFailureListener {
+                if (it is ResolvableApiException) {
+                    launcher.launch(IntentSenderRequest.Builder(it.resolution).build())
+                } else {
+                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                }
+            }
+    }
+}
+
 @SuppressLint("MissingPermission")
-private suspend fun currentLocation(context: Context): LatLng? =
-    LocationServices.getFusedLocationProviderClient(context)
-        .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-        .await()
-        ?.let { LatLng(it.latitude, it.longitude) }
+private suspend fun currentLocation(context: Context): LatLng? = try {
+    val client = LocationServices.getFusedLocationProviderClient(context)
+    val location = client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).await()
+        ?: client.lastLocation.await()
+    location?.let { LatLng(it.latitude, it.longitude) }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}

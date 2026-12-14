@@ -11,8 +11,11 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
+import android.os.Build
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -53,7 +56,10 @@ class LocationForegroundService : Service(), SensorEventListener {
         var lastPoint: Location? = null
         var distance = 0f
         var stepBaseline: Int? = null
+        val startedAtNanos = SystemClock.elapsedRealtimeNanos()
     }
+
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private var session: Session? = null
     private var latestStartId = 0
@@ -79,6 +85,7 @@ class LocationForegroundService : Service(), SensorEventListener {
         when (intent?.action) {
             ACTION_START -> startRun()
             ACTION_STOP -> stopRun()
+            ACTION_SHOW_NOTIFICATION -> showNotificationAgain()
             else -> stopSelf()
         }
         return START_NOT_STICKY
@@ -110,6 +117,15 @@ class LocationForegroundService : Service(), SensorEventListener {
         }
     }
 
+    // Android 14 lets the user swipe the notification away while the run carries on.
+    private fun showNotificationAgain() {
+        if (session == null) {
+            stopSelf()
+        } else if (phase != RunPhase.STOPPING) {
+            startForeground(NOTIFICATION_ID, createNotification())
+        }
+    }
+
     private fun requestUpdates() {
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3000L)
             .setMinUpdateIntervalMillis(1000L)
@@ -121,6 +137,11 @@ class LocationForegroundService : Service(), SensorEventListener {
             return
         }
 
+        // Keeps the CPU awake so the route is still recorded with the screen off.
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "praanfit:run")
+            .apply { acquire(MAX_RUN_MILLIS) }
+
         val sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let {
             sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
@@ -131,13 +152,15 @@ class LocationForegroundService : Service(), SensorEventListener {
         val run = session ?: return
         val current = run.race ?: return
         if (phase != RunPhase.TRACKING) return
-        if (location.hasAccuracy() && location.accuracy > MAX_ACCURACY_METERS) return
+        if (!location.hasAccuracy() || !RouteFilter.isAccurate(location.accuracy)) return
+        // A cached fix from before the run would start the route somewhere else.
+        if (location.elapsedRealtimeNanos < run.startedAtNanos) return
 
         val previous = run.lastPoint
         if (previous != null) {
             val moved = previous.distanceTo(location)
-            // Ignore GPS jitter while standing still.
-            if (moved < MIN_MOVE_METERS) return
+            val seconds = (location.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1e9f
+            if (!RouteFilter.isRealMove(moved, seconds, location.accuracy)) return
             run.distance += moved
         }
         run.lastPoint = location
@@ -202,6 +225,8 @@ class LocationForegroundService : Service(), SensorEventListener {
 
     private fun stopSensors() {
         fusedLocationClient.removeLocationUpdates(locationCallback)
+        wakeLock?.takeIf { it.isHeld }?.release()
+        wakeLock = null
         (getSystemService(Context.SENSOR_SERVICE) as SensorManager).unregisterListener(this)
     }
 
@@ -216,6 +241,7 @@ class LocationForegroundService : Service(), SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Running Tracker",
@@ -235,6 +261,16 @@ class LocationForegroundService : Service(), SensorEventListener {
                 }
             )
             .setOngoing(true)
+            // Called when the user dismisses it.
+            .setDeleteIntent(
+                android.app.PendingIntent.getService(
+                    this,
+                    1,
+                    Intent(this, LocationForegroundService::class.java)
+                        .setAction(ACTION_SHOW_NOTIFICATION),
+                    android.app.PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             .build()
 
     override fun onDestroy() {
@@ -247,10 +283,10 @@ class LocationForegroundService : Service(), SensorEventListener {
     companion object {
         private const val ACTION_START = "start"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_SHOW_NOTIFICATION = "show_notification"
         private const val CHANNEL_ID = "praanfit_location"
         private const val NOTIFICATION_ID = 1001
-        private const val MAX_ACCURACY_METERS = 30f
-        private const val MIN_MOVE_METERS = 3f
+        private const val MAX_RUN_MILLIS = 12 * 60 * 60 * 1000L
 
         fun start(context: Context) = ContextCompat.startForegroundService(
             context, Intent(context, LocationForegroundService::class.java).setAction(ACTION_START)

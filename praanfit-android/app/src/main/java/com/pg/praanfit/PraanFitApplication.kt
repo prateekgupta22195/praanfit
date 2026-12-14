@@ -1,8 +1,6 @@
 package com.pg.praanfit
 
 import android.app.Application
-import androidx.hilt.work.HiltWorkerFactory
-import androidx.work.Configuration
 import com.pg.praanfit.data.preferences.AppPreferences
 import com.pg.praanfit.worker.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -13,10 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class PraanFitApplication : Application(), Configuration.Provider {
-
-    @Inject
-    lateinit var workerFactory: HiltWorkerFactory
+class PraanFitApplication : Application() {
 
     @Inject
     lateinit var prefs: AppPreferences
@@ -27,9 +22,4 @@ class PraanFitApplication : Application(), Configuration.Provider {
             ReminderScheduler.sync(this@PraanFitApplication, prefs)
         }
     }
-
-    override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .build()
 }

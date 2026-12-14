@@ -3,6 +3,8 @@ package com.pg.praanfit.ui.running
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.maps.model.LatLng
+import com.pg.praanfit.data.local.dao.LocationDao
 import com.pg.praanfit.data.local.dao.RaceDao
 import com.pg.praanfit.service.LocationForegroundService
 import com.pg.praanfit.service.RunState
@@ -18,6 +20,7 @@ import javax.inject.Inject
 class RunningViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     raceDao: RaceDao,
+    private val locationDao: LocationDao,
     tracker: RunTracker
 ) : ViewModel() {
 
@@ -25,6 +28,9 @@ class RunningViewModel @Inject constructor(
 
     val raceHistory = raceDao.getAllRaces()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    suspend fun route(raceId: Long): List<LatLng> =
+        locationDao.getLocationsForRace(raceId).map { LatLng(it.latitude, it.longitude) }
 
     fun startRun() = LocationForegroundService.start(context)
 

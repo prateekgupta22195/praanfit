@@ -1,5 +1,6 @@
 package com.pg.praanfit.ui.running
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pg.praanfit.data.local.entity.RaceEntity
@@ -36,6 +40,13 @@ fun RunningHistoryScreen(
     onBack: () -> Unit
 ) {
     val races by viewModel.raceHistory.collectAsState()
+    var openRunId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    races.find { it.id == openRunId }?.let { race ->
+        BackHandler { openRunId = null }
+        RunRouteScreen(race, viewModel, onBack = { openRunId = null })
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -73,7 +84,7 @@ fun RunningHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(races.filter { it.endTime != null }) { race ->
-                    RaceHistoryCard(race)
+                    RaceHistoryCard(race, onClick = { openRunId = race.id })
                 }
             }
         }
@@ -81,7 +92,7 @@ fun RunningHistoryScreen(
 }
 
 @Composable
-private fun RaceHistoryCard(race: RaceEntity) {
+private fun RaceHistoryCard(race: RaceEntity, onClick: () -> Unit) {
     val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
     val duration = race.endTime?.let {
         val diff = it - race.startTime
@@ -90,7 +101,7 @@ private fun RaceHistoryCard(race: RaceEntity) {
         "%02d:%02d".format(minutes, seconds)
     } ?: "--:--"
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = dateFormat.format(Date(race.startTime)),

@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -280,6 +281,9 @@ private fun SpotifyContent(
     onGetSpotify: () -> Intent
 ) {
     val context = LocalContext.current
+
+    // Connects right after login and on later visits. The button below is for retrying.
+    LaunchedEffect(Unit) { onConnect() }
 
     when (connectionState) {
         SpotifyConnectionState.APP_NOT_INSTALLED -> {
