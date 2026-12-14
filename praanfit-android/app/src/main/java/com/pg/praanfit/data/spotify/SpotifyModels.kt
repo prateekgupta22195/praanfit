@@ -24,7 +24,7 @@ data class SpotifyPlaylistItem(
     val description: String? = null,
     val images: List<SpotifyImage>? = null,
     val owner: SpotifyOwner? = null,
-    val tracks: SpotifyTracks? = null,
+    @SerializedName(value = "tracks", alternate = ["items"]) val tracks: SpotifyTracks? = null,
     @SerializedName("external_urls") val externalUrls: SpotifyExternalUrls? = null
 ) {
     fun bestImageUrl(): String = images?.maxByOrNull { it.width ?: 0 }?.url ?: ""
@@ -48,4 +48,30 @@ data class SpotifyTracks(
 
 data class SpotifyExternalUrls(
     val spotify: String?
+)
+
+data class SpotifyPlaylistItemsResponse(
+    val items: List<SpotifyPlaylistEntry?>?,
+    val next: String? = null
+)
+
+// Spotify renamed "track" to "item"; accept either.
+data class SpotifyPlaylistEntry(
+    @SerializedName(value = "item", alternate = ["track"]) val track: SpotifyTrack?
+)
+
+data class SpotifyTrack(
+    val name: String? = null,
+    val artists: List<SpotifyArtist>? = null,
+    @SerializedName("duration_ms") val durationMs: Long = 0
+)
+
+data class SpotifyArtist(val name: String?)
+
+/** A song and its place in the playlist, which is what playback needs. */
+data class PlaylistSong(
+    val position: Int,
+    val title: String,
+    val artist: String,
+    val durationMs: Long
 )

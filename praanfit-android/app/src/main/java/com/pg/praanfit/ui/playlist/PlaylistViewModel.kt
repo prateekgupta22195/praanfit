@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pg.praanfit.data.spotify.PlaylistSong
 import com.pg.praanfit.data.spotify.SpotifyManager
 import com.pg.praanfit.data.spotify.SpotifyPlaylistItem
 import com.pg.praanfit.ui.common.LoadState
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import retrofit2.HttpException
 
 @HiltViewModel
 class PlaylistViewModel @Inject constructor(
@@ -35,6 +37,17 @@ class PlaylistViewModel @Inject constructor(
     val spotifyLoginError = spotifyManager.loginError
     val isSpotifyPlaying = spotifyManager.isPlaying
     val currentSpotifyPlaylistId = spotifyManager.currentPlaylistId
+
+    val nowPlaying = spotifyManager.nowPlaying
+    val playbackError = spotifyManager.playbackError
+
+    // The playlist whose songs are on screen, or null while the list is showing.
+    private val _openPlaylist = MutableStateFlow<SpotifyPlaylistItem?>(null)
+    val openPlaylist: StateFlow<SpotifyPlaylistItem?> = _openPlaylist
+
+    private val _songs = MutableStateFlow<LoadState<List<PlaylistSong>>>(LoadState.Loading)
+    val songs: StateFlow<LoadState<List<PlaylistSong>>> = _songs
+    private var songsJob: Job? = null
 
     private var spotifyJob: Job? = null
 
@@ -72,9 +85,40 @@ class PlaylistViewModel @Inject constructor(
 
     fun connectSpotify() = spotifyManager.connectToSpotify()
 
-    fun playSpotifyPlaylist(playlistId: String) = spotifyManager.playPlaylist(playlistId)
+    fun openPlaylist(playlist: SpotifyPlaylistItem) {
+        _openPlaylist.value = playlist
+        _songs.value = LoadState.Loading
+        loadSongs()
+    }
+
+    fun closePlaylist() {
+        songsJob?.cancel()
+        _openPlaylist.value = null
+    }
+
+    fun loadSongs() {
+        val id = _openPlaylist.value?.id ?: return
+        songsJob?.cancel()
+        songsJob = viewModelScope.launch {
+            _songs.load("Failed to load songs") {
+                try {
+                    spotifyManager.playlistSongs(id)
+                } catch (e: HttpException) {
+                    // Spotify only lists the songs of some playlists. Playing still works.
+                    if (e.code() == 403 || e.code() == 404) emptyList() else throw e
+                }
+            }
+        }
+    }
+
+    fun playSpotifyPlaylist(playlistId: String, position: Int? = null) =
+        spotifyManager.playPlaylist(playlistId, position)
 
     fun toggleSpotifyPlayback() = spotifyManager.togglePlayback()
+
+    fun skipNext() = spotifyManager.skipNext()
+
+    fun skipPrevious() = spotifyManager.skipPrevious()
 
     override fun onCleared() {
         super.onCleared()

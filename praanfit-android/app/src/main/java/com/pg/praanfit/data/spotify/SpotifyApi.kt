@@ -5,6 +5,7 @@ import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface SpotifyApi {
@@ -21,4 +22,13 @@ interface SpotifyApi {
         @Query("limit") limit: Int = 10,
         @Header("Authorization") auth: String
     ): SpotifySearchResponse
+
+    @GET("https://api.spotify.com/v1/playlists/{id}/items")
+    suspend fun getPlaylistItems(
+        @Path("id") playlistId: String,
+        @Query("offset") offset: Int,
+        @Query("limit") limit: Int = 50,
+        @Query("market") market: String = "from_token",
+        @Header("Authorization") auth: String
+    ): SpotifyPlaylistItemsResponse
 }

@@ -3,6 +3,7 @@ package com.pg.praanfit.data.spotify
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.datastore.preferences.core.edit
@@ -12,6 +13,8 @@ import com.pg.praanfit.data.preferences.dataStore
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
 import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.protocol.types.Image
+import com.spotify.protocol.types.ImageUri
 import com.spotify.sdk.android.auth.AuthorizationClient
 import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
@@ -41,6 +44,12 @@ class SpotifyManager @Inject constructor(
 
     private val _currentPlaylistId = MutableStateFlow<String?>(null)
     val currentPlaylistId: StateFlow<String?> = _currentPlaylistId
+
+    private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
+    val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying
+
+    private val _playbackError = MutableStateFlow<String?>(null)
+    val playbackError: StateFlow<String?> = _playbackError
 
     private val _loginError = MutableStateFlow<String?>(null)
     val loginError: StateFlow<String?> = _loginError
@@ -89,22 +98,54 @@ class SpotifyManager @Inject constructor(
         _connectionState.value = SpotifyConnectionState.DISCONNECTED
         _isPlaying.value = false
         _currentPlaylistId.value = null
+        _nowPlaying.value = null
     }
 
     private fun subscribeToPlayerState() {
         spotifyAppRemote?.playerApi?.subscribeToPlayerState()?.setEventCallback { state ->
             _isPlaying.value = !state.isPaused
+            val track = state.track
+            if (track == null) {
+                _nowPlaying.value = null
+                return@setEventCallback
+            }
+            val previous = _nowPlaying.value?.takeIf { it.uri == track.uri }
+            _nowPlaying.value = NowPlaying(
+                uri = track.uri,
+                title = track.name.orEmpty(),
+                artist = track.artist?.name.orEmpty(),
+                artwork = previous?.artwork
+            )
+            if (previous?.artwork == null) loadArtwork(track.uri, track.imageUri)
         }
         spotifyAppRemote?.playerApi?.subscribeToPlayerContext()?.setEventCallback { playerContext ->
             val uri = playerContext.uri
-            if (uri.startsWith("spotify:playlist:")) {
-                _currentPlaylistId.value = uri.removePrefix("spotify:playlist:")
-            }
+            _currentPlaylistId.value =
+                if (uri.contains("playlist:")) uri.substringAfterLast(':') else null
         }
     }
 
-    fun playPlaylist(playlistId: String) {
-        spotifyAppRemote?.playerApi?.play("spotify:playlist:$playlistId")
+    private fun loadArtwork(trackUri: String, imageUri: ImageUri) {
+        spotifyAppRemote?.imagesApi?.getImage(imageUri, Image.Dimension.THUMBNAIL)
+            ?.setResultCallback { bitmap ->
+                _nowPlaying.value?.takeIf { it.uri == trackUri }?.let {
+                    _nowPlaying.value = it.copy(artwork = bitmap)
+                }
+            }
+    }
+
+    /** Plays a playlist, from the song at [position] if one is given. */
+    fun playPlaylist(playlistId: String, position: Int? = null) {
+        val player = spotifyAppRemote?.playerApi ?: return
+        val uri = "spotify:playlist:$playlistId"
+        _playbackError.value = null
+        // Shown straight away; Spotify confirms it through the player context.
+        _currentPlaylistId.value = playlistId
+        val call = if (position == null) player.play(uri) else player.skipToIndex(uri, position)
+        call.setErrorCallback {
+            _currentPlaylistId.value = null
+            _playbackError.value = "Spotify couldn't play that. Choosing a song needs Premium."
+        }
     }
 
     fun togglePlayback() {
@@ -114,6 +155,50 @@ class SpotifyManager @Inject constructor(
         } else {
             remote.playerApi.resume()
         }
+    }
+
+    fun skipNext() {
+        spotifyAppRemote?.playerApi?.skipNext()
+    }
+
+    fun skipPrevious() {
+        spotifyAppRemote?.playerApi?.skipPrevious()
+    }
+
+    // Throws on failure. Capped, so a huge playlist doesn't mean dozens of requests.
+    suspend fun playlistSongs(playlistId: String): List<PlaylistSong> = withToken { token ->
+        val songs = mutableListOf<PlaylistSong>()
+        var offset = 0
+        do {
+            val page = spotifyApi.getPlaylistItems(playlistId, offset, auth = token)
+            val entries = page.items.orEmpty()
+            entries.forEachIndexed { index, entry ->
+                val track = entry?.track ?: return@forEachIndexed
+                songs += PlaylistSong(
+                    position = offset + index,
+                    title = track.name.orEmpty(),
+                    artist = track.artists.orEmpty().mapNotNull { it.name }.joinToString(),
+                    durationMs = track.durationMs
+                )
+            }
+            offset += entries.size
+        } while (page.next != null && entries.isNotEmpty() && offset < MAX_SONGS)
+        songs
+    }
+
+    private suspend fun <T> withToken(block: suspend (String) -> T): T {
+        suspend fun attempt() = block(getStoredToken() ?: error("Not logged in to Spotify"))
+        return try {
+            attempt()
+        } catch (e: HttpException) {
+            if (e.code() != 401) throw e
+            refreshStoredToken()
+            attempt()
+        }
+    }
+
+    private companion object {
+        const val MAX_SONGS = 200
     }
 
     // Authorization Code with PKCE: an app can't keep a client secret.
@@ -165,19 +250,9 @@ class SpotifyManager @Inject constructor(
     }
 
     // Throws on failure, so an error is never shown as "no playlists".
-    suspend fun searchWorkoutPlaylists(): List<SpotifyPlaylistItem> {
-        suspend fun search(): List<SpotifyPlaylistItem> {
-            val token = getStoredToken() ?: error("Not logged in to Spotify")
-            val response = spotifyApi.searchPlaylists(query = "workout", auth = token)
-            return response.playlists?.items?.filterNotNull().orEmpty()
-        }
-        return try {
-            search()
-        } catch (e: HttpException) {
-            if (e.code() != 401) throw e
-            refreshStoredToken()
-            search()
-        }
+    suspend fun searchWorkoutPlaylists(): List<SpotifyPlaylistItem> = withToken { token ->
+        val response = spotifyApi.searchPlaylists(query = "workout", auth = token)
+        response.playlists?.items?.filterNotNull().orEmpty()
     }
 
     private suspend fun getStoredToken(): String? {
@@ -225,6 +300,13 @@ class SpotifyManager @Inject constructor(
     fun getSpotifyInstallIntent(): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.spotify.music"))
 }
+
+data class NowPlaying(
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val artwork: Bitmap? = null
+)
 
 enum class SpotifyConnectionState {
     DISCONNECTED,
