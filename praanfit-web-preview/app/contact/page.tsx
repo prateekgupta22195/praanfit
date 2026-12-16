@@ -72,7 +72,7 @@ export default function Contact() {
 
       <footer className="footer">
         <div className="container">
-          <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} PraanFit. All rights reserved. Made by <a href="https://bugclan.in" style={{ color: 'inherit', textDecoration: 'underline' }}>BugClan</a>.</p>
           <div className="footer-links">
             <a href="/privacy">Privacy Policy</a>
             <a href="/terms">Terms of Service</a>
