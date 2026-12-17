@@ -293,6 +293,14 @@ private fun StatsCard(uiState: RunState) {
             StatItem("Steps", "${uiState.steps}")
             StatItem("Distance", "${uiState.distanceMeters} m")
         }
+        if (!uiState.locationAvailable) {
+            Text(
+                text = "GPS signal lost. Check that location is on. Your run is still timing.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
+        }
     }
 }
 

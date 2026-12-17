@@ -19,6 +19,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -35,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -52,6 +54,9 @@ class LocationForegroundService : Service(), SensorEventListener {
     // Everything belonging to one run; null while idle.
     private class Session {
         var startJob: Job? = null
+        var limitJob: Job? = null
+        // A start tapped while the previous run was still saving.
+        var restartAfterStop = false
         var race: RaceEntity? = null
         var lastPoint: Location? = null
         var distance = 0f
@@ -69,6 +74,11 @@ class LocationForegroundService : Service(), SensorEventListener {
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.locations.forEach(::record)
+        }
+
+        override fun onLocationAvailability(availability: LocationAvailability) {
+            if (phase != RunPhase.TRACKING) return
+            tracker.state.update { it.copy(locationAvailable = availability.isLocationAvailable) }
         }
     }
 
@@ -92,7 +102,12 @@ class LocationForegroundService : Service(), SensorEventListener {
     }
 
     private fun startRun() {
-        if (session != null) return
+        session?.let { running ->
+            // Every startForegroundService call must be answered with startForeground, or Android
+            // crashes the app. A run is already going, so just answer and carry on.
+            if (phase == RunPhase.STOPPING) running.restartAfterStop = true else repostNotification()
+            return
+        }
         try {
             startForeground(NOTIFICATION_ID, createNotification())
         } catch (_: SecurityException) {
@@ -122,7 +137,15 @@ class LocationForegroundService : Service(), SensorEventListener {
         if (session == null) {
             stopSelf()
         } else if (phase != RunPhase.STOPPING) {
+            repostNotification()
+        }
+    }
+
+    private fun repostNotification() {
+        try {
             startForeground(NOTIFICATION_ID, createNotification())
+        } catch (_: SecurityException) {
+            stopRun()
         }
     }
 
@@ -141,6 +164,11 @@ class LocationForegroundService : Service(), SensorEventListener {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "praanfit:run")
             .apply { acquire(MAX_RUN_MILLIS) }
+        // Without the wake lock the route would stop being recorded, so end the run with it.
+        session?.limitJob = scope.launch {
+            delay(MAX_RUN_MILLIS)
+            stopRun()
+        }
 
         val sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let {
@@ -213,13 +241,18 @@ class LocationForegroundService : Service(), SensorEventListener {
         if (phase == RunPhase.STOPPING) return
         tracker.state.update { it.copy(phase = RunPhase.STOPPING) }
         stopSensors()
+        run.limitJob?.cancel()
         scope.launch {
             run.startJob?.join()
             run.race?.let { save(it, endTime = System.currentTimeMillis()) }
             session = null
             tracker.state.value = RunState()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelfResult(latestStartId)
+            if (run.restartAfterStop) {
+                startRun()
+            } else {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelfResult(latestStartId)
+            }
         }
     }
 
