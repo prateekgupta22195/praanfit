@@ -1,14 +1,5 @@
 package com.pg.praanfit.ui.home
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,28 +28,21 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.pg.praanfit.worker.ReminderReceiver
-import com.pg.praanfit.worker.ReminderScheduler
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
     val reminders by viewModel.reminders.collectAsState()
     var editing by remember { mutableStateOf<ReminderState?>(null) }
+    val setup = rememberReminderSetup()
 
     editing?.let { reminder ->
         IntervalDialog(
@@ -90,8 +74,7 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        NotificationPermissionPrompt()
-        ExactAlarmPrompt()
+        ReminderSetupCard(setup)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -101,7 +84,10 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
             items(reminders) { reminder ->
                 ReminderCard(
                     state = reminder,
-                    onToggle = { viewModel.toggleReminder(reminder.jobType, it) },
+                    onToggle = {
+                        viewModel.toggleReminder(reminder.jobType, it)
+                        if (it) setup.onReminderTurnedOn()
+                    },
                     onEditInterval = { editing = reminder }
                 )
             }
@@ -204,112 +190,6 @@ private fun IntervalDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
-}
-
-@Composable
-private fun NotificationPermissionPrompt() {
-    val context = LocalContext.current
-    val permission = Manifest.permission.POST_NOTIFICATIONS
-    val needsRuntimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-
-    // Covers the runtime permission, the app-wide switch and a blocked reminder channel.
-    // The channel is only created when the first reminder fires, so a missing one counts as on.
-    fun isEnabled(): Boolean {
-        if (needsRuntimePermission &&
-            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
-        ) return false
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        val channel = NotificationManagerCompat.from(context)
-            .getNotificationChannel(ReminderReceiver.CHANNEL_ID)
-        return channel == null || channel.importance != NotificationManagerCompat.IMPORTANCE_NONE
-    }
-
-    var enabled by remember { mutableStateOf(isEnabled()) }
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { enabled = isEnabled() }
-
-    LaunchedEffect(Unit) {
-        if (needsRuntimePermission &&
-            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
-        ) launcher.launch(permission)
-    }
-    LifecycleResumeEffect(Unit) {
-        enabled = isEnabled()
-        onPauseOrDispose { }
-    }
-
-    if (!enabled) {
-        TextButton(
-            onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                )
-            }
-        ) {
-            Text("Notifications are off. Tap to turn them on.")
-        }
-    }
-}
-
-@Composable
-private fun ExactAlarmPrompt() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-
-    val context = LocalContext.current
-    var allowed by remember { mutableStateOf(ReminderScheduler.canScheduleExact(context)) }
-    LifecycleResumeEffect(Unit) {
-        allowed = ReminderScheduler.canScheduleExact(context)
-        // Switches the pending alarms to exact ones once the user allows it.
-        ReminderScheduler.restore(context)
-        onPauseOrDispose { }
-    }
-
-    if (!allowed) {
-        // Android has no pop-up of its own for this permission, only a settings screen.
-        val prefs = remember { context.getSharedPreferences("ui_prompts", Context.MODE_PRIVATE) }
-        var showDialog by remember { mutableStateOf(!prefs.getBoolean("exact_alarm_declined", false)) }
-        val openSettings = {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                    Uri.fromParts("package", context.packageName, null)
-                )
-            )
-        }
-
-        if (showDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showDialog = false
-                    prefs.edit().putBoolean("exact_alarm_declined", true).apply()
-                },
-                title = { Text("Get reminders on time") },
-                text = { Text("Turn on \"Alarms & reminders\" so reminders arrive while your phone is idle.") },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showDialog = false
-                            openSettings()
-                        }
-                    ) { Text("Open settings") }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showDialog = false
-                            prefs.edit().putBoolean("exact_alarm_declined", true).apply()
-                        }
-                    ) { Text("Not now") }
-                }
-            )
-        }
-
-        TextButton(onClick = openSettings) {
-            Text("Reminders may arrive late. Tap to allow on-time alarms.")
-        }
-    }
 }
 
 private fun formatInterval(minutes: Int): String = when {
