@@ -1,6 +1,7 @@
 package com.pg.praanfit.ui.home
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -47,9 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.pg.praanfit.worker.ReminderReceiver
 import com.pg.praanfit.worker.ReminderScheduler
 
 @Composable
@@ -205,27 +208,38 @@ private fun IntervalDialog(
 
 @Composable
 private fun NotificationPermissionPrompt() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-
     val context = LocalContext.current
     val permission = Manifest.permission.POST_NOTIFICATIONS
-    fun isGranted() =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    val needsRuntimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    var granted by remember { mutableStateOf(isGranted()) }
+    // Covers the runtime permission, the app-wide switch and a blocked reminder channel.
+    // The channel is only created when the first reminder fires, so a missing one counts as on.
+    fun isEnabled(): Boolean {
+        if (needsRuntimePermission &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        val channel = NotificationManagerCompat.from(context)
+            .getNotificationChannel(ReminderReceiver.CHANNEL_ID)
+        return channel == null || channel.importance != NotificationManagerCompat.IMPORTANCE_NONE
+    }
+
+    var enabled by remember { mutableStateOf(isEnabled()) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted = it }
+    ) { enabled = isEnabled() }
 
     LaunchedEffect(Unit) {
-        if (!granted) launcher.launch(permission)
+        if (needsRuntimePermission &&
+            ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
+        ) launcher.launch(permission)
     }
     LifecycleResumeEffect(Unit) {
-        granted = isGranted()
+        enabled = isEnabled()
         onPauseOrDispose { }
     }
 
-    if (!granted) {
+    if (!enabled) {
         TextButton(
             onClick = {
                 context.startActivity(
@@ -254,7 +268,8 @@ private fun ExactAlarmPrompt() {
 
     if (!allowed) {
         // Android has no pop-up of its own for this permission, only a settings screen.
-        var showDialog by rememberSaveable { mutableStateOf(true) }
+        val prefs = remember { context.getSharedPreferences("ui_prompts", Context.MODE_PRIVATE) }
+        var showDialog by remember { mutableStateOf(!prefs.getBoolean("exact_alarm_declined", false)) }
         val openSettings = {
             context.startActivity(
                 Intent(
@@ -266,7 +281,10 @@ private fun ExactAlarmPrompt() {
 
         if (showDialog) {
             AlertDialog(
-                onDismissRequest = { showDialog = false },
+                onDismissRequest = {
+                    showDialog = false
+                    prefs.edit().putBoolean("exact_alarm_declined", true).apply()
+                },
                 title = { Text("Get reminders on time") },
                 text = { Text("Turn on \"Alarms & reminders\" so reminders arrive while your phone is idle.") },
                 confirmButton = {
@@ -277,7 +295,14 @@ private fun ExactAlarmPrompt() {
                         }
                     ) { Text("Open settings") }
                 },
-                dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Not now") } }
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showDialog = false
+                            prefs.edit().putBoolean("exact_alarm_declined", true).apply()
+                        }
+                    ) { Text("Not now") }
+                }
             )
         }
 

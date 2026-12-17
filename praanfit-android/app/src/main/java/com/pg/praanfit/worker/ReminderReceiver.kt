@@ -54,7 +54,7 @@ class ReminderReceiver : BroadcastReceiver() {
         manager.notify(job.title.hashCode(), notification)
     }
 
-    private companion object {
+    companion object {
         const val CHANNEL_ID = "praanfit_reminders"
     }
 }
