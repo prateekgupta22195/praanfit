@@ -5,9 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.pg.praanfit.data.remote.PraanFitRepository
 import com.pg.praanfit.data.remote.model.VideoDto
 import com.pg.praanfit.ui.common.LoadState
-import com.pg.praanfit.ui.common.isBusy
 import com.pg.praanfit.ui.common.load
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -20,18 +20,16 @@ class VideosViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<LoadState<List<VideoDto>>>(LoadState.Loading)
     val uiState: StateFlow<LoadState<List<VideoDto>>> = _uiState
-    private var loading = false
+    private var loadJob: Job? = null
 
     init {
         loadVideos()
     }
 
     fun loadVideos() {
-        if (loading) return
-        loading = true
-        viewModelScope.launch {
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
             _uiState.load("Failed to load videos") { repository.getAllVideos() }
-            loading = false
         }
     }
 }

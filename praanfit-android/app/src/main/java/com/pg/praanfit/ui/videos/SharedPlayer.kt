@@ -91,7 +91,7 @@ class SharedPlayer {
 
     private fun load(context: Context, id: String, muted: Boolean) {
         release()
-        webView = youTubeWebView(context, id, muted) { unplayable.add(id) }
+        webView = youTubeWebView(context, id, muted) { if (id !in unplayable) unplayable.add(id) }
             ?.also { it.webChromeClient = chromeClient }
         videoId = id
     }
