@@ -59,6 +59,7 @@ class PlaylistViewModel @Inject constructor(
                 } else {
                     spotifyJob?.cancel()
                     _spotify.value = LoadState.Loading
+                    closePlaylist()
                 }
             }
         }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.android.gms.maps.model.LatLng
 import com.pg.praanfit.data.local.dao.LocationDao
 import com.pg.praanfit.data.local.dao.RaceDao
+import com.pg.praanfit.data.local.entity.RaceEntity
 import com.pg.praanfit.service.LocationForegroundService
 import com.pg.praanfit.service.RunState
 import com.pg.praanfit.service.RunTracker
@@ -26,8 +27,9 @@ class RunningViewModel @Inject constructor(
 
     val uiState: StateFlow<RunState> = tracker.state
 
-    val raceHistory = raceDao.getAllRaces()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // null until the first read, so the screen can tell "loading" from "no runs".
+    val raceHistory: StateFlow<List<RaceEntity>?> = raceDao.getAllRaces()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     suspend fun route(raceId: Long): List<LatLng> =
         locationDao.getLocationsForRace(raceId).map { LatLng(it.latitude, it.longitude) }

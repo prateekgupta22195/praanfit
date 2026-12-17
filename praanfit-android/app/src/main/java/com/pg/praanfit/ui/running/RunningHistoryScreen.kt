@@ -3,6 +3,7 @@ package com.pg.praanfit.ui.running
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,10 +41,12 @@ fun RunningHistoryScreen(
     viewModel: RunningViewModel,
     onBack: () -> Unit
 ) {
-    val races by viewModel.raceHistory.collectAsState()
+    val allRaces by viewModel.raceHistory.collectAsState()
+    // A run still in progress has no end time and isn't shown.
+    val races = allRaces?.filter { it.endTime != null }
     var openRunId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    races.find { it.id == openRunId }?.let { race ->
+    races?.find { it.id == openRunId }?.let { race ->
         BackHandler { openRunId = null }
         RunRouteScreen(race, viewModel, onBack = { openRunId = null })
         return
@@ -60,7 +64,12 @@ fun RunningHistoryScreen(
             )
         }
     ) { padding ->
-        if (races.isEmpty()) {
+        if (races == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) { CircularProgressIndicator() }
+        } else if (races.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -83,7 +92,7 @@ fun RunningHistoryScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(races.filter { it.endTime != null }) { race ->
+                items(races) { race ->
                     RaceHistoryCard(race, onClick = { openRunId = race.id })
                 }
             }

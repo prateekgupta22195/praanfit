@@ -170,6 +170,8 @@ class SpotifyManager @Inject constructor(
                 return@setEventCallback
             }
             val previous = _nowPlaying.value?.takeIf { it.uri == track.uri }
+            // A new song means the earlier failure no longer applies.
+            if (previous == null) _playbackError.value = null
             _nowPlaying.value = NowPlaying(
                 uri = track.uri,
                 title = track.name.orEmpty(),
@@ -200,10 +202,12 @@ class SpotifyManager @Inject constructor(
         val uri = "spotify:playlist:$playlistId"
         _playbackError.value = null
         // Shown straight away; Spotify confirms it through the player context.
+        val previous = _currentPlaylistId.value
         _currentPlaylistId.value = playlistId
         val call = if (position == null) player.play(uri) else player.skipToIndex(uri, position)
         call.setErrorCallback {
-            _currentPlaylistId.value = null
+            // Back to what was really playing, unless Spotify has already moved on.
+            if (_currentPlaylistId.value == playlistId) _currentPlaylistId.value = previous
             _playbackError.value = "Spotify couldn't play that. Choosing a song needs Premium."
         }
     }
