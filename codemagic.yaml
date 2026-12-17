@@ -53,6 +53,15 @@ workflows:
             -archivePath build/praanfit-ios.xcarchive \
             archive
 
+      - name: Upload dSYMs to Sentry
+        script: |
+          # Needs SENTRY_AUTH_TOKEN in a Codemagic env group; skipped if unset.
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then echo "SENTRY_AUTH_TOKEN not set, skipping dSYM upload"; exit 0; fi
+          curl -fsSL https://cli.sentry.dev/install | bash
+          export PATH="$HOME/.local/bin:$PATH"
+          sentry debug-files upload --org pg-works --project praanfit-ios \
+            praanfit-ios/build/praanfit-ios.xcarchive/dSYMs || echo "dSYM upload failed (non-fatal)"
+
       - name: Export IPA
         script: |
           cd praanfit-ios

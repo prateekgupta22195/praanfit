@@ -15,6 +15,7 @@
 		A10006 /* RunningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10006; };
 		A10007 /* VideosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10007; };
 		A10008 /* PlaylistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10008; };
+		A10010 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = H10002 /* Sentry */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,6 +36,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10010 /* Sentry in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,6 +139,9 @@
 			dependencies = (
 			);
 			name = "praanfit-ios";
+			packageProductDependencies = (
+				H10002 /* Sentry */,
+			);
 			productName = "praanfit-ios";
 			productReference = C10001 /* praanfit-ios.app */;
 			productType = "com.apple.product-type.application";
@@ -167,6 +172,9 @@
 			mainGroup = E10001;
 			productRefGroup = E10003 /* Products */;
 			projectDirPath = "";
+			packageReferences = (
+				H10001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+			);
 			projectRoot = "";
 			targets = (
 				F10001 /* praanfit-ios */,
@@ -330,6 +338,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		H10001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		H10002 /* Sentry */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = H10001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
+			productName = Sentry;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F10004 /* Project object */;
 }

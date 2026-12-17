@@ -38,6 +38,8 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Deploy out/ to nginx via rsync
         env:

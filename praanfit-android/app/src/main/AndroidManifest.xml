@@ -21,6 +21,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PraanFit">
 
+        <!-- Sentry error monitoring -->
+        <meta-data android:name="io.sentry.dsn" android:value="${SENTRY_DSN}" />
+        <meta-data android:name="io.sentry.environment" android:value="${SENTRY_ENVIRONMENT}" />
+        <meta-data android:name="io.sentry.traces.sample-rate" android:value="${SENTRY_TRACES_SAMPLE_RATE}" />
+        <meta-data android:name="io.sentry.data-collection.user-info" android:value="false" />
+        <meta-data android:name="io.sentry.logs.enabled" android:value="true" />
+
         <activity
             android:name=".ui.MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"

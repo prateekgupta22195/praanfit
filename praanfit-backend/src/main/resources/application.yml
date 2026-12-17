@@ -26,3 +26,11 @@ praanfit:
     channel-ids:
       - ${YOUTUBE_CHANNEL_ID:}
     playlist-ids: ${YOUTUBE_PLAYLIST_IDS:}
+
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:development}
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:1.0}
+  logs:
+    enabled: true
+  send-default-pii: false

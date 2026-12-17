@@ -6,6 +6,7 @@ plugins {
     id 'com.google.dagger.hilt.android'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
+    id 'io.sentry.android.gradle'
 }
 
 android {
@@ -26,6 +27,8 @@ android {
 
         manifestPlaceholders["MAPS_API_KEY"] = project.findProperty("MAPS_API_KEY") ?: ""
         manifestPlaceholders["redirectHostName"] = "callback"
+        // Sentry DSN is a public client key (safe to ship in the APK); override with -PSENTRY_DSN or env var.
+        manifestPlaceholders["SENTRY_DSN"] = project.findProperty("SENTRY_DSN") ?: System.getenv("SENTRY_DSN") ?: "https://3fedede8cf32eba0382989b4cd55a71f@o4505045496037376.ingest.us.sentry.io/4512616642838528"
 
         buildConfigField "String", "API_BASE_URL", "\"${project.findProperty("API_BASE_URL") ?: "https://api.praanfit.app/"}\""
     }
@@ -46,12 +49,16 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
             manifestPlaceholders["redirectSchemeName"] = "com.pg.praanfit"
+            manifestPlaceholders["SENTRY_TRACES_SAMPLE_RATE"] = "0.1"
+            manifestPlaceholders["SENTRY_ENVIRONMENT"] = "production"
             buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"41cfe6b5306840f28fc6f7c2fb515771\""
             buildConfigField "String", "SPOTIFY_REDIRECT_URI", "\"com.pg.praanfit://callback\""
         }
         debug {
             applicationIdSuffix ".debug"
             manifestPlaceholders["redirectSchemeName"] = "com.pg.praanfit.debug"
+            manifestPlaceholders["SENTRY_TRACES_SAMPLE_RATE"] = "1.0"
+            manifestPlaceholders["SENTRY_ENVIRONMENT"] = "debug"
             buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"3a1aeec1bb204566acf18f9f34561730\""
             buildConfigField "String", "SPOTIFY_REDIRECT_URI", "\"com.pg.praanfit.debug://callback\""
         }
@@ -145,4 +152,13 @@ dependencies {
     androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
+}
+
+sentry {
+    // Upload R8 mappings only when an auth token is available (CI / release machine).
+    def hasToken = System.getenv("SENTRY_AUTH_TOKEN") != null
+    autoUploadProguardMapping = hasToken
+    includeSourceContext = hasToken
+    org = "pg-works"
+    projectName = "praanfit-android"
 }
