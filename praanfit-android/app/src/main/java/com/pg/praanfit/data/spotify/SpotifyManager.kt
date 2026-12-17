@@ -22,11 +22,17 @@ import com.spotify.sdk.android.auth.PKCEInformationFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 @Singleton
@@ -35,6 +41,11 @@ class SpotifyManager @Inject constructor(
     private val spotifyApi: SpotifyApi
 ) {
     private var spotifyAppRemote: SpotifyAppRemote? = null
+
+    // Callbacks from an attempt that was cancelled or replaced must not change the state.
+    private var attempt = 0
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var timeoutJob: Job? = null
 
     private val _connectionState = MutableStateFlow(SpotifyConnectionState.DISCONNECTED)
     val connectionState: StateFlow<SpotifyConnectionState> = _connectionState
@@ -66,9 +77,15 @@ class SpotifyManager @Inject constructor(
     }
 
     fun connectToSpotify() {
-        val current = _connectionState.value
-        if (current == SpotifyConnectionState.CONNECTING || current == SpotifyConnectionState.CONNECTED) return
+        when (_connectionState.value) {
+            SpotifyConnectionState.CONNECTING -> return
+            // A connection that Spotify dropped still says CONNECTED until we notice.
+            SpotifyConnectionState.CONNECTED -> if (liveRemote() != null) return
+            else -> Unit
+        }
+        val thisAttempt = ++attempt
         _connectionState.value = SpotifyConnectionState.CONNECTING
+        startTimeout(thisAttempt)
         val connectionParams = ConnectionParams.Builder(BuildConfig.SPOTIFY_CLIENT_ID)
             .setRedirectUri(BuildConfig.SPOTIFY_REDIRECT_URI)
             .showAuthView(true)
@@ -76,12 +93,20 @@ class SpotifyManager @Inject constructor(
 
         SpotifyAppRemote.connect(context, connectionParams, object : Connector.ConnectionListener {
             override fun onConnected(remote: SpotifyAppRemote) {
+                if (thisAttempt != attempt) {
+                    // Cancelled while connecting: don't keep a connection nobody is using.
+                    SpotifyAppRemote.disconnect(remote)
+                    return
+                }
+                timeoutJob?.cancel()
                 spotifyAppRemote = remote
                 _connectionState.value = SpotifyConnectionState.CONNECTED
-                subscribeToPlayerState()
+                subscribeToPlayerState(remote)
             }
 
             override fun onFailure(throwable: Throwable) {
+                if (thisAttempt != attempt) return
+                timeoutJob?.cancel()
                 _connectionState.value = when (throwable.javaClass.simpleName) {
                     "CouldNotFindSpotifyApp" -> SpotifyConnectionState.APP_NOT_INSTALLED
                     "NotLoggedInException" -> SpotifyConnectionState.NOT_LOGGED_IN
@@ -92,17 +117,52 @@ class SpotifyManager @Inject constructor(
         })
     }
 
+    // The SDK can stay silent, for example when Spotify is killed mid-connect. Don't spin forever.
+    // A late success is still accepted, so this only unblocks the screen.
+    private fun startTimeout(forAttempt: Int) {
+        timeoutJob?.cancel()
+        timeoutJob = scope.launch {
+            delay(CONNECT_TIMEOUT_MS)
+            if (forAttempt == attempt && _connectionState.value == SpotifyConnectionState.CONNECTING) {
+                _connectionState.value = SpotifyConnectionState.ERROR
+            }
+        }
+    }
+
     fun disconnect() {
+        attempt++
+        timeoutJob?.cancel()
         spotifyAppRemote?.let { SpotifyAppRemote.disconnect(it) }
-        spotifyAppRemote = null
+        resetPlayback()
         _connectionState.value = SpotifyConnectionState.DISCONNECTED
+    }
+
+    private fun resetPlayback() {
+        spotifyAppRemote = null
         _isPlaying.value = false
         _currentPlaylistId.value = null
         _nowPlaying.value = null
     }
 
-    private fun subscribeToPlayerState() {
-        spotifyAppRemote?.playerApi?.subscribeToPlayerState()?.setEventCallback { state ->
+    /** The remote if it is still connected. Otherwise the connection is marked lost. */
+    private fun liveRemote(): SpotifyAppRemote? {
+        val remote = spotifyAppRemote ?: return null
+        if (remote.isConnected) return remote
+        onConnectionLost()
+        return null
+    }
+
+    // Spotify was closed or killed. Back to DISCONNECTED so the screen offers to connect again.
+    private fun onConnectionLost() {
+        if (_connectionState.value != SpotifyConnectionState.CONNECTED) return
+        Log.w("SpotifyManager", "Connection to Spotify lost")
+        spotifyAppRemote?.let { SpotifyAppRemote.disconnect(it) }
+        resetPlayback()
+        _connectionState.value = SpotifyConnectionState.DISCONNECTED
+    }
+
+    private fun subscribeToPlayerState(remote: SpotifyAppRemote) {
+        remote.playerApi.subscribeToPlayerState().setEventCallback { state ->
             _isPlaying.value = !state.isPaused
             val track = state.track
             if (track == null) {
@@ -117,12 +177,12 @@ class SpotifyManager @Inject constructor(
                 artwork = previous?.artwork
             )
             if (previous?.artwork == null) loadArtwork(track.uri, track.imageUri)
-        }
-        spotifyAppRemote?.playerApi?.subscribeToPlayerContext()?.setEventCallback { playerContext ->
+        }.setErrorCallback { if (remote === spotifyAppRemote) onConnectionLost() }
+        remote.playerApi.subscribeToPlayerContext().setEventCallback { playerContext ->
             val uri = playerContext.uri
             _currentPlaylistId.value =
                 if (uri.contains("playlist:")) uri.substringAfterLast(':') else null
-        }
+        }.setErrorCallback { if (remote === spotifyAppRemote) onConnectionLost() }
     }
 
     private fun loadArtwork(trackUri: String, imageUri: ImageUri) {
@@ -136,7 +196,7 @@ class SpotifyManager @Inject constructor(
 
     /** Plays a playlist, from the song at [position] if one is given. */
     fun playPlaylist(playlistId: String, position: Int? = null) {
-        val player = spotifyAppRemote?.playerApi ?: return
+        val player = liveRemote()?.playerApi ?: return
         val uri = "spotify:playlist:$playlistId"
         _playbackError.value = null
         // Shown straight away; Spotify confirms it through the player context.
@@ -149,7 +209,7 @@ class SpotifyManager @Inject constructor(
     }
 
     fun togglePlayback() {
-        val remote = spotifyAppRemote ?: return
+        val remote = liveRemote() ?: return
         if (_isPlaying.value) {
             remote.playerApi.pause()
         } else {
@@ -158,11 +218,11 @@ class SpotifyManager @Inject constructor(
     }
 
     fun skipNext() {
-        spotifyAppRemote?.playerApi?.skipNext()
+        liveRemote()?.playerApi?.skipNext()
     }
 
     fun skipPrevious() {
-        spotifyAppRemote?.playerApi?.skipPrevious()
+        liveRemote()?.playerApi?.skipPrevious()
     }
 
     // Throws on failure. Capped, so a huge playlist doesn't mean dozens of requests.
@@ -199,6 +259,7 @@ class SpotifyManager @Inject constructor(
 
     private companion object {
         const val MAX_SONGS = 200
+        const val CONNECT_TIMEOUT_MS = 30_000L
     }
 
     // Authorization Code with PKCE: an app can't keep a client secret.
@@ -223,8 +284,12 @@ class SpotifyManager @Inject constructor(
             AuthorizationResponse.Type.ERROR -> {
                 Log.e("SpotifyManager", "Auth error: ${response.error}")
                 _loginError.value = "Spotify login failed: ${response.error}"
+                dataStore.edit { it.remove(verifierKey) }
             }
-            else -> _loginError.value = "Spotify login was not completed"
+            else -> {
+                _loginError.value = "Spotify login was not completed"
+                dataStore.edit { it.remove(verifierKey) }
+            }
         }
     }
 
