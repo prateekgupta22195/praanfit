@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -24,7 +25,8 @@ fun youTubeWebView(
     context: Context,
     videoId: String,
     muted: Boolean,
-    onError: () -> Unit
+    onReady: () -> Unit,
+    onError: (Int) -> Unit
 ): WebView? {
     if (!videoId.matches(Regex("[A-Za-z0-9_-]+"))) return null
 
@@ -36,6 +38,15 @@ fun youTubeWebView(
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
         webViewClient = object : WebViewClient() {
+            // The page itself couldn't be loaded (the player's script failing is reported by the page).
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame) onError(NETWORK_ERROR)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 openExternally(context, request.url)
@@ -46,7 +57,12 @@ fun youTubeWebView(
             // Called off the main thread, e.g. when the owner has disabled embedding.
             @JavascriptInterface
             fun onError(code: Int) {
-                Handler(Looper.getMainLooper()).post { onError() }
+                Handler(Looper.getMainLooper()).post { onError(code) }
+            }
+
+            @JavascriptInterface
+            fun onReady() {
+                Handler(Looper.getMainLooper()).post { onReady() }
             }
         }, "PraanFit")
         // YouTube identifies embedding apps by a Referer built from the application id.
@@ -59,6 +75,9 @@ fun youTubeWebView(
         )
     }
 }
+
+/** Not a YouTube error code: the player's page or script could not be loaded. */
+const val NETWORK_ERROR = -1
 
 fun openExternally(context: Context, uri: Uri) {
     try {
@@ -76,7 +95,7 @@ private fun playerPage(videoId: String, muted: Boolean) = """
     </head>
     <body>
       <div id="player"></div>
-      <script src="https://www.youtube.com/iframe_api"></script>
+      <script src="https://www.youtube.com/iframe_api" onerror="PraanFit.onError($NETWORK_ERROR)"></script>
       <script>
         function onYouTubeIframeAPIReady() {
           window.player = new YT.Player('player', {
@@ -90,6 +109,7 @@ private fun playerPage(videoId: String, muted: Boolean) = """
               onReady: function (event) {
                 if ($muted) event.target.mute();
                 event.target.playVideo();
+                PraanFit.onReady();
               },
               onError: function (event) { PraanFit.onError(event.data); }
             }

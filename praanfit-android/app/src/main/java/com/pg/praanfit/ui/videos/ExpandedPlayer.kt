@@ -36,7 +36,14 @@ fun ExpandedPlayer(player: SharedPlayer) {
     Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().systemBarsPadding()) {
             PlayerSlot(player, Modifier.fillMaxSize())
-            if (videoId in player.unplayable) {
+            if (player.status == PlayerStatus.FAILED) {
+                Button(
+                    onClick = { player.retry(context) },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                ) {
+                    Text("Couldn't load the video. Tap to retry")
+                }
+            } else if (videoId in player.unplayable) {
                 Button(
                     onClick = {
                         openExternally(context, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
