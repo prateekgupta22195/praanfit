@@ -29,9 +29,10 @@ Fitness-conscious users who want a single app to manage their daily health habit
 ### Screens & Flows
 
 #### 1. Onboarding (first launch only)
-Two steps:
+Three steps:
 1. Select gender (male/female)
 2. Enter weight (kg)
+3. Set sleep time (bedtime and wake-up, default 23:00–07:00); no reminders show during it
 
 After completion, move to the main app. Preferences stored locally.
 
@@ -43,6 +44,8 @@ Displays 4 health reminder cards:
 - **Walk Around** — walking reminders (default: twice daily)
 
 Each card shows an icon, title, description, interval, and an on/off toggle.
+
+The sleep time is shown above the cards and can be changed there.
 
 #### 3. Videos Screen
 Displays a scrollable list of workout videos with thumbnails, titles, and channel names.
@@ -73,7 +76,7 @@ Displays a scrollable list of workout videos with thumbnails, titles, and channe
 | **Workout Playlists** | Curated playlists (Spotify API integration planned) |
 | **Running History** | Room/CoreData persisted run records with stats |
 | **Dark Mode** | Follows system preference. Material You dynamic colors on Android 12+ |
-| **Onboarding** | One-time gender/weight collection |
+| **Onboarding** | One-time gender/weight/sleep time collection |
 
 ---
 

@@ -20,6 +20,8 @@ class ReminderReceiver : BroadcastReceiver() {
         val interval = ReminderScheduler.intervalOf(context, job) ?: return
 
         ReminderScheduler.schedule(context, job, interval)
+        // Android can deliver an alarm late, which may land it in sleep time.
+        if (ReminderScheduler.sleepScheduleOf(context).isAsleep(System.currentTimeMillis())) return
         showNotification(context, job)
     }
 

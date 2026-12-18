@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,16 +33,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pg.praanfit.model.SleepSchedule
+import com.pg.praanfit.ui.common.SleepTimeFields
 
-private enum class OnboardingStep { GENDER, WEIGHT }
+private enum class OnboardingStep { GENDER, WEIGHT, SLEEP }
 
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel) {
     var step by rememberSaveable { mutableStateOf(OnboardingStep.GENDER) }
     var selectedGender by rememberSaveable { mutableStateOf("") }
     var weight by rememberSaveable { mutableStateOf("70") }
+    var sleepStart by rememberSaveable { mutableIntStateOf(SleepSchedule.DEFAULT.startMinutes) }
+    var sleepEnd by rememberSaveable { mutableIntStateOf(SleepSchedule.DEFAULT.endMinutes) }
 
-    BackHandler(enabled = step == OnboardingStep.WEIGHT) { step = OnboardingStep.GENDER }
+    BackHandler(enabled = step != OnboardingStep.GENDER) {
+        step = OnboardingStep.entries[step.ordinal - 1]
+    }
 
     Column(
         modifier = Modifier
@@ -85,9 +92,17 @@ fun OnboardingScreen(viewModel: OnboardingViewModel) {
             OnboardingStep.WEIGHT -> WeightEntry(
                 weight = weight,
                 onWeightChanged = { weight = it },
+                onNext = { step = OnboardingStep.SLEEP }
+            )
+            OnboardingStep.SLEEP -> SleepEntry(
+                sleep = SleepSchedule(sleepStart, sleepEnd),
+                onSleepChanged = {
+                    sleepStart = it.startMinutes
+                    sleepEnd = it.endMinutes
+                },
                 onComplete = {
                     val w = weight.toFloatOrNull() ?: 70f
-                    viewModel.completeOnboarding(selectedGender, w)
+                    viewModel.completeOnboarding(selectedGender, w, SleepSchedule(sleepStart, sleepEnd))
                 }
             )
         }
@@ -139,7 +154,7 @@ private fun GenderSelection(
 private fun WeightEntry(
     weight: String,
     onWeightChanged: (String) -> Unit,
-    onComplete: () -> Unit
+    onNext: () -> Unit
 ) {
     Text(
         text = "Enter your weight",
@@ -160,8 +175,43 @@ private fun WeightEntry(
     Spacer(modifier = Modifier.height(32.dp))
 
     Button(
-        onClick = onComplete,
+        onClick = onNext,
         enabled = weight.toFloatOrNull() != null && weight.toFloat() > 0,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Next")
+    }
+}
+
+@Composable
+private fun SleepEntry(
+    sleep: SleepSchedule,
+    onSleepChanged: (SleepSchedule) -> Unit,
+    onComplete: () -> Unit
+) {
+    Text(
+        text = "When do you sleep?",
+        style = MaterialTheme.typography.titleLarge
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    Text(
+        text = "We won't send reminders during this time.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    SleepTimeFields(sleep, onSleepChanged)
+
+    Spacer(modifier = Modifier.height(32.dp))
+
+    Button(
+        onClick = onComplete,
+        enabled = sleep.startMinutes != sleep.endMinutes,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text("Get Started")

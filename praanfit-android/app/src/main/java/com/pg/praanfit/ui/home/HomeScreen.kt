@@ -37,12 +37,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.pg.praanfit.ui.common.SleepTimeFields
+import com.pg.praanfit.ui.common.formatTimeOfDay
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
     val reminders by viewModel.reminders.collectAsState()
     var editing by remember { mutableStateOf<ReminderState?>(null) }
     val setup = rememberReminderSetup()
+    val sleep by viewModel.sleepSchedule.collectAsState()
+    var editingSleep by remember { mutableStateOf(false) }
+
+    sleep?.takeIf { editingSleep }?.let { current ->
+        AlertDialog(
+            onDismissRequest = { editingSleep = false },
+            title = { Text("Sleep time") },
+            text = { SleepTimeFields(current, viewModel::updateSleepSchedule) },
+            confirmButton = { TextButton(onClick = { editingSleep = false }) { Text("Done") } }
+        )
+    }
 
     editing?.let { reminder ->
         IntervalDialog(
@@ -73,6 +86,25 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        sleep?.let {
+            AssistChip(
+                onClick = { editingSleep = true },
+                label = {
+                    Text(
+                        if (it.startMinutes == it.endMinutes) "No quiet hours"
+                        else "Quiet ${formatTimeOfDay(it.startMinutes)} – ${formatTimeOfDay(it.endMinutes)}"
+                    )
+                },
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Change sleep time",
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            )
+        }
 
         ReminderSetupCard(setup)
 

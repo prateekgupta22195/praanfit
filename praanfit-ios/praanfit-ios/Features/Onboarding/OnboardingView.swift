@@ -4,6 +4,8 @@ struct OnboardingView: View {
     @AppStorage("onboardingCompleted") private var onboardingCompleted = false
     @AppStorage("userGender") private var gender = ""
     @AppStorage("userWeight") private var weight = 70.0
+    @AppStorage("sleepStartMinutes") private var sleepStart = 23 * 60
+    @AppStorage("sleepEndMinutes") private var sleepEnd = 7 * 60
     @State private var step = 0
 
     var body: some View {
@@ -26,8 +28,10 @@ struct OnboardingView: View {
 
             if step == 0 {
                 genderSelection
-            } else {
+            } else if step == 1 {
                 weightEntry
+            } else {
+                sleepEntry
             }
 
             Spacer()
@@ -71,12 +75,50 @@ struct OnboardingView: View {
             }
             .frame(maxWidth: 200)
 
+            Button("Next") {
+                step = 2
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.green)
+        }
+    }
+
+    private var sleepEntry: some View {
+        VStack(spacing: 16) {
+            Text("When do you sleep?")
+                .font(.title2)
+
+            VStack {
+                DatePicker("Bedtime", selection: timeBinding($sleepStart), displayedComponents: .hourAndMinute)
+                DatePicker("Wake up", selection: timeBinding($sleepEnd), displayedComponents: .hourAndMinute)
+            }
+            .frame(maxWidth: 240)
+
             Button("Get Started") {
                 onboardingCompleted = true
             }
             .buttonStyle(.borderedProminent)
             .tint(.green)
+            .disabled(sleepStart == sleepEnd)
         }
+    }
+
+    /// Lets a DatePicker edit a time stored as minutes after midnight.
+    private func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(
+                    bySettingHour: minutes.wrappedValue / 60,
+                    minute: minutes.wrappedValue % 60,
+                    second: 0,
+                    of: Date()
+                ) ?? Date()
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
     }
 }
 

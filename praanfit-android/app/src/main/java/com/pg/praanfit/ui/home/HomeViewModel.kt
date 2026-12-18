@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pg.praanfit.data.preferences.AppPreferences
 import com.pg.praanfit.model.JobType
+import com.pg.praanfit.model.SleepSchedule
 import com.pg.praanfit.worker.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -36,6 +37,16 @@ class HomeViewModel @Inject constructor(
         }
     ) { it.toList() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val sleepSchedule: StateFlow<SleepSchedule?> = prefs.sleepSchedule
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun updateSleepSchedule(sleep: SleepSchedule) {
+        viewModelScope.launch {
+            prefs.setSleepSchedule(sleep)
+            ReminderScheduler.setSleepSchedule(context, sleep)
+        }
+    }
 
     fun toggleReminder(jobType: JobType, enabled: Boolean) {
         viewModelScope.launch {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.pg.praanfit.model.JobType
+import com.pg.praanfit.model.SleepSchedule
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -44,6 +45,21 @@ class AppPreferences @Inject constructor(
         context.dataStore.edit { it[Keys.WEIGHT] = weight }
     }
 
+    val sleepSchedule: Flow<SleepSchedule>
+        get() = context.dataStore.data.map {
+            SleepSchedule(
+                it[Keys.SLEEP_START] ?: SleepSchedule.DEFAULT.startMinutes,
+                it[Keys.SLEEP_END] ?: SleepSchedule.DEFAULT.endMinutes
+            )
+        }
+
+    suspend fun setSleepSchedule(sleep: SleepSchedule) {
+        context.dataStore.edit {
+            it[Keys.SLEEP_START] = sleep.startMinutes
+            it[Keys.SLEEP_END] = sleep.endMinutes
+        }
+    }
+
     fun getReminderEnabled(job: JobType): Flow<Boolean> =
         context.dataStore.data.map {
             it[booleanPreferencesKey("${job.jobName}_enabled")] ?: job.defaultEnabled
@@ -66,5 +82,7 @@ class AppPreferences @Inject constructor(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val GENDER = stringPreferencesKey("gender")
         val WEIGHT = floatPreferencesKey("weight")
+        val SLEEP_START = intPreferencesKey("sleep_start_minutes")
+        val SLEEP_END = intPreferencesKey("sleep_end_minutes")
     }
 }
