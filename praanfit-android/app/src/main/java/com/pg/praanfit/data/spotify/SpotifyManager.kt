@@ -12,6 +12,8 @@ import com.pg.praanfit.BuildConfig
 import com.pg.praanfit.data.preferences.dataStore
 import com.spotify.android.appremote.api.ConnectionParams
 import com.spotify.android.appremote.api.Connector
+import com.spotify.android.appremote.api.error.CouldNotFindSpotifyApp
+import com.spotify.android.appremote.api.error.NotLoggedInException
 import com.spotify.android.appremote.api.SpotifyAppRemote
 import com.spotify.protocol.types.Image
 import com.spotify.protocol.types.ImageUri
@@ -107,9 +109,10 @@ class SpotifyManager @Inject constructor(
             override fun onFailure(throwable: Throwable) {
                 if (thisAttempt != attempt) return
                 timeoutJob?.cancel()
-                _connectionState.value = when (throwable.javaClass.simpleName) {
-                    "CouldNotFindSpotifyApp" -> SpotifyConnectionState.APP_NOT_INSTALLED
-                    "NotLoggedInException" -> SpotifyConnectionState.NOT_LOGGED_IN
+                // Type checks, not class names: R8 renames the SDK's exception classes in release.
+                _connectionState.value = when (throwable) {
+                    is CouldNotFindSpotifyApp -> SpotifyConnectionState.APP_NOT_INSTALLED
+                    is NotLoggedInException -> SpotifyConnectionState.NOT_LOGGED_IN
                     else -> SpotifyConnectionState.ERROR
                 }
                 Log.e("SpotifyManager", "Connection failed", throwable)

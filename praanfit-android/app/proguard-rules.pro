@@ -15,3 +15,10 @@
 -keep class com.pg.praanfit.data.spotify.SpotifyOwner { *; }
 -keep class com.pg.praanfit.data.spotify.SpotifyTracks { *; }
 -keep class com.pg.praanfit.data.spotify.SpotifyExternalUrls { *; }
+-keep class com.pg.praanfit.data.spotify.SpotifyTrack { *; }
+-keep class com.pg.praanfit.data.spotify.SpotifyArtist { *; }
+
+# Spotify App Remote mentions Jackson and an annotation library that are not bundled; they are
+# never used at runtime here, but R8 refuses to continue without these.
+-dontwarn com.fasterxml.jackson.**
+-dontwarn com.spotify.base.annotations.**
