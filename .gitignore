@@ -59,3 +59,6 @@ GoogleService-Info.plist
 *.p8
 *.p12
 *.mobileprovision
+
+# Android Studio release output
+praanfit-android/app/release/
