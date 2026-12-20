@@ -1,24 +1,30 @@
-PraanFit is your all-in-one fitness companion that helps you stay healthy throughout the day.
+PraanFit is a health and fitness app that combines a water reminder, eye break and stretch reminders, a GPS run tracker, workout videos and workout music. Build healthy habits during your day and track your runs in one place.
 
-HEALTH REMINDERS
-Set smart reminders to stay hydrated, rest your eyes, stretch your body, and take walks. Customize intervals for each reminder to fit your schedule.
+WATER REMINDER AND HEALTHY HABIT REMINDERS
+• Stay Hydrated: drink water reminders to keep your daily hydration on track
+• Look Far: eye rest and screen break reminders for long hours at your phone or computer
+• Stretch Hard: stretch reminders to loosen up after sitting
+• Walk Around: walking reminders to get you out of your chair
 
-RUNNING TRACKER
-Track your runs with GPS mapping, step counting, and distance measurement. View your route on Google Maps in real-time and review your running history.
+Turn each reminder on or off and choose how often it repeats, from every 15 minutes to once a day. Set your sleep time and no reminders will show while you sleep.
+
+FULL SCREEN REMINDERS
+Don't want to miss a break? Switch on Full screen and the reminder opens over your lock screen like an alarm, with Done and Snooze 10 min buttons. If your phone is in use or the permission is off, you get a notification instead.
+
+GPS RUNNING TRACKER AND STEP COUNTER
+Use PraanFit as your running tracker for outdoor runs and jogging.
+• See your route on Google Maps as you run
+• Count steps and track time and distance live during your run
+• Keep tracking with the screen off
+• Review past runs in your running history
 
 WORKOUT VIDEOS
-Browse curated workout videos from yoga to HIIT, all accessible within the app.
+Find your next exercise or home workout in a list of fitness videos and play them inside the app.
 
-WORKOUT PLAYLISTS
-Discover curated Spotify playlists to power your workouts — from high-energy cardio to cool-down stretches.
+WORKOUT MUSIC
+Log in with Spotify to see workout playlists and power your run or training.
 
-FEATURES
-- 4 customizable health reminders with smart intervals
-- GPS-powered running tracker with route mapping
-- Step counter and distance tracking
-- Curated workout video library
-- Spotify-integrated workout playlists
-- Running history with detailed stats
-- Dark mode support
-- Material You dynamic colors (Android 12+)
-- Tablet and large screen optimized
+MADE FOR EVERYDAY FITNESS
+Whether you are a beginner or already active, PraanFit helps you drink water, rest your eyes, stretch, walk and run more regularly. It follows your system dark mode and supports Material You colors on Android 12 and above.
+
+Download PraanFit and start your healthy routine today.
