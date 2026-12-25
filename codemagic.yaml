@@ -11,6 +11,7 @@ workflows:
         XCODE_PROJECT: "praanfit-ios.xcodeproj"
         XCODE_SCHEME: "praanfit-ios"
         DEVELOPMENT_TEAM: "59QB947L58"
+        APP_STORE_APPLE_ID: "6852247917"
       xcode: latest
       cocoapods: default
 
@@ -44,7 +45,7 @@ workflows:
       - name: Set build number from Codemagic build number
         script: |
           cd praanfit-ios
-          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "com.pg.praanfit") + 1))
+          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID") + 1))
 
       - name: Build IPA
         script: |
@@ -69,5 +70,7 @@ workflows:
 
     publishing:
       app_store_connect:
-        auth: integration
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true
