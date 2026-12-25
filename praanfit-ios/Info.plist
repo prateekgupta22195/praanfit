@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PraanFit uses your location to draw your run on the map and measure its distance.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>PraanFit counts your steps while you run.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>PraanFit rings an alarm for the reminders you set to full screen.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>spotify</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.pg.praanfit</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.pg.praanfit</string>
+			</array>
+		</dict>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+</dict>
+</plist>

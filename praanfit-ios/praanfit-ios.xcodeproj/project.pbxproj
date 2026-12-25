@@ -3,33 +3,28 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10001 /* PraanFitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10001; };
-		A10002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10002; };
-		A10003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10003; };
-		A10004 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10004; };
-		A10005 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10005; };
-		A10006 /* RunningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10006; };
-		A10007 /* VideosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10007; };
-		A10008 /* PlaylistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10008; };
 		A10010 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = H10002 /* Sentry */; };
+		A10011 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = H10004 /* SpotifyiOS */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B10001 /* PraanFitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PraanFitApp.swift; sourceTree = "<group>"; };
-		B10002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		B10003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		B10004 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
-		B10005 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
-		B10006 /* RunningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningView.swift; sourceTree = "<group>"; };
-		B10007 /* VideosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideosView.swift; sourceTree = "<group>"; };
-		B10008 /* PlaylistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistView.swift; sourceTree = "<group>"; };
-		B10009 /* praanfit_ios.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = praanfit_ios.entitlements; sourceTree = "<group>"; };
 		C10001 /* praanfit-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "praanfit-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10002 /* praanfit-iosTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "praanfit-iosTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXContainerItemProxy section */
+		I10001 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = F10004 /* Project object */; proxyType = 1; remoteGlobalIDString = F10001; remoteInfo = "praanfit-ios"; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E10002 /* praanfit-ios */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "praanfit-ios"; sourceTree = "<group>"; };
+		E10010 /* praanfit-iosTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = "praanfit-iosTests"; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		D10001 /* Frameworks */ = {
@@ -37,6 +32,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10010 /* Sentry in Frameworks */,
+				A10011 /* SpotifyiOS in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -47,80 +43,19 @@
 			isa = PBXGroup;
 			children = (
 				E10002 /* praanfit-ios */,
+				E10010 /* praanfit-iosTests */,
+				B10011 /* Info.plist */,
 				E10003 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		E10002 /* praanfit-ios */ = {
-			isa = PBXGroup;
-			children = (
-				B10001 /* PraanFitApp.swift */,
-				B10002 /* ContentView.swift */,
-				B10003 /* Assets.xcassets */,
-				B10009 /* praanfit_ios.entitlements */,
-				E10004 /* Features */,
-			);
-			path = "praanfit-ios";
 			sourceTree = "<group>";
 		};
 		E10003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				C10001 /* praanfit-ios.app */,
+				C10002 /* praanfit-iosTests.xctest */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		E10004 /* Features */ = {
-			isa = PBXGroup;
-			children = (
-				E10005 /* Onboarding */,
-				E10006 /* Home */,
-				E10007 /* Running */,
-				E10008 /* Videos */,
-				E10009 /* Playlist */,
-			);
-			path = Features;
-			sourceTree = "<group>";
-		};
-		E10005 /* Onboarding */ = {
-			isa = PBXGroup;
-			children = (
-				B10004 /* OnboardingView.swift */,
-			);
-			path = Onboarding;
-			sourceTree = "<group>";
-		};
-		E10006 /* Home */ = {
-			isa = PBXGroup;
-			children = (
-				B10005 /* HomeView.swift */,
-			);
-			path = Home;
-			sourceTree = "<group>";
-		};
-		E10007 /* Running */ = {
-			isa = PBXGroup;
-			children = (
-				B10006 /* RunningView.swift */,
-			);
-			path = Running;
-			sourceTree = "<group>";
-		};
-		E10008 /* Videos */ = {
-			isa = PBXGroup;
-			children = (
-				B10007 /* VideosView.swift */,
-			);
-			path = Videos;
-			sourceTree = "<group>";
-		};
-		E10009 /* Playlist */ = {
-			isa = PBXGroup;
-			children = (
-				B10008 /* PlaylistView.swift */,
-			);
-			path = Playlist;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -138,13 +73,36 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				E10002 /* praanfit-ios */,
+			);
 			name = "praanfit-ios";
 			packageProductDependencies = (
 				H10002 /* Sentry */,
+				H10004 /* SpotifyiOS */,
 			);
 			productName = "praanfit-ios";
 			productReference = C10001 /* praanfit-ios.app */;
 			productType = "com.apple.product-type.application";
+		};
+		F10005 /* praanfit-iosTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = G10007 /* Build configuration list for PBXNativeTarget "praanfit-iosTests" */;
+			buildPhases = (
+				F10006 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				I10002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10010 /* praanfit-iosTests */,
+			);
+			name = "praanfit-iosTests";
+			productName = "praanfit-iosTests";
+			productReference = C10002 /* praanfit-iosTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -153,16 +111,20 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1540;
-				LastUpgradeCheck = 1540;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					F10001 = {
 						CreatedOnToolsVersion = 15.4;
 					};
+					F10005 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = F10001;
+					};
 				};
 			};
 			buildConfigurationList = G10001 /* Build configuration list for PBXProject "praanfit-ios" */;
-			compatibilityVersion = "Xcode 14.0";
+			preferredProjectObjectVersion = 77;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -174,10 +136,12 @@
 			projectDirPath = "";
 			packageReferences = (
 				H10001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
+				H10003 /* XCRemoteSwiftPackageReference "ios-sdk" */,
 			);
 			projectRoot = "";
 			targets = (
 				F10001 /* praanfit-ios */,
+				F10005 /* praanfit-iosTests */,
 			);
 		};
 /* End PBXProject section */
@@ -187,7 +151,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10003 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,17 +161,21 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10001 /* PraanFitApp.swift in Sources */,
-				A10002 /* ContentView.swift in Sources */,
-				A10004 /* OnboardingView.swift in Sources */,
-				A10005 /* HomeView.swift in Sources */,
-				A10006 /* RunningView.swift in Sources */,
-				A10007 /* VideosView.swift in Sources */,
-				A10008 /* PlaylistView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		I10002 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = F10001 /* praanfit-ios */; targetProxy = I10001 /* PBXContainerItemProxy */; };
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		G10002 /* Debug */ = {
@@ -266,8 +233,10 @@
 				CODE_SIGN_ENTITLEMENTS = "praanfit-ios/praanfit_ios.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				VERSIONING_SYSTEM = "apple-generic";
 				DEVELOPMENT_TEAM = 59QB947L58;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PraanFit;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -295,8 +264,10 @@
 				CODE_SIGN_ENTITLEMENTS = "praanfit-ios/praanfit_ios.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				VERSIONING_SYSTEM = "apple-generic";
 				DEVELOPMENT_TEAM = 59QB947L58;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PraanFit;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -313,6 +284,36 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		G10008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 59QB947L58;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pg.praanfit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/praanfit-ios.app/praanfit-ios";
+			};
+			name = Debug;
+		};
+		G10009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 59QB947L58;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pg.praanfit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/praanfit-ios.app/praanfit-ios";
 			};
 			name = Release;
 		};
@@ -337,6 +338,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		G10007 /* Build configuration list for PBXNativeTarget "praanfit-iosTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				G10008 /* Debug */,
+				G10009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -348,6 +358,14 @@
 				minimumVersion = 9.0.0;
 			};
 		};
+		H10003 /* XCRemoteSwiftPackageReference "ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/spotify/ios-sdk.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -355,6 +373,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = H10001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */;
 			productName = Sentry;
+		};
+		H10004 /* SpotifyiOS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = H10003 /* XCRemoteSwiftPackageReference "ios-sdk" */;
+			productName = SpotifyiOS;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -46,8 +46,9 @@ Displays 4 health reminder cards:
 Each card shows an icon, title, description, interval, and an on/off toggle.
 
 Each card also has a "Full screen" option (off by default): the reminder opens over the lock
-screen like an alarm, with Done and Snooze 10 min, and rings for 30 seconds. Android only; if the
-phone is in use or the permission is missing, it shows as a notification.
+screen like an alarm, with Done and Snooze 10 min. On Android it rings for 30 seconds, and shows as a
+notification if the phone is in use or the permission is missing. On iOS it is a system alarm
+(AlarmKit, iOS 26+ only); older iPhones don't show the option.
 
 The sleep time is shown above the cards and can be changed there.
 
@@ -117,8 +118,13 @@ Android app built with Kotlin + Jetpack Compose + Material 3. Modernized stack:
 
 ### `praanfit-ios/`
 iOS app (SwiftUI, Xcode project). Minimum deployment: iOS 17.
-- `praanfit-ios/` — Swift source files organized by feature
-- `praanfit-ios.xcodeproj/` — Xcode project
+- `praanfit-ios/` — Swift source files (`Core/` pure logic, `Services/`, `Spotify/`, `Features/`)
+- `praanfit-iosTests/` — unit tests for `Core/`
+- `praanfit-ios.xcodeproj/` — Xcode project; both folders are synced, so new files need no project edit
+- `Info.plist` — permission texts and URL scheme
+- Reminders are daily repeating notifications (iOS allows 64 pending), not countdowns as on Android.
+- Maps are Apple Maps; runs are stored with SwiftData; Spotify uses `spotify/ios-sdk`.
+- `.github/workflows/ios-ci.yml` — simulator build and tests on PRs touching iOS
 - Bundle ID: `com.pg.praanfit`, Development Team: `59QB947L58`
 - Built/published via Codemagic (`codemagic.yaml`) on macOS runners.
 

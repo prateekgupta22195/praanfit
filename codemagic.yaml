@@ -37,21 +37,23 @@ workflows:
         script: |
           keychain add-certificates
 
+      - name: Use the provisioning profiles in the Xcode project
+        script: |
+          xcode-project use-profiles
+
       - name: Set build number from Codemagic build number
         script: |
           cd praanfit-ios
           agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "com.pg.praanfit") + 1))
 
-      - name: Build iOS app
+      - name: Build IPA
         script: |
           cd praanfit-ios
-          xcodebuild build -project "$XCODE_PROJECT" \
-            -scheme "$XCODE_SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination generic/platform=iOS \
-            -archivePath build/praanfit-ios.xcarchive \
-            archive
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME" \
+            --archive-directory build/xcarchive \
+            --ipa-directory build/ipa
 
       - name: Upload dSYMs to Sentry
         script: |
@@ -60,15 +62,7 @@ workflows:
           curl -fsSL https://cli.sentry.dev/install | bash
           export PATH="$HOME/.local/bin:$PATH"
           sentry debug-files upload --org pg-works --project praanfit-ios \
-            praanfit-ios/build/praanfit-ios.xcarchive/dSYMs || echo "dSYM upload failed (non-fatal)"
-
-      - name: Export IPA
-        script: |
-          cd praanfit-ios
-          xcodebuild -exportArchive \
-            -archivePath build/praanfit-ios.xcarchive \
-            -exportOptionsPlist exportOptions.plist \
-            -exportPath build/ipa
+            praanfit-ios/build/xcarchive || echo "dSYM upload failed (non-fatal)"
 
     artifacts:
       - praanfit-ios/build/ipa/*.ipa
