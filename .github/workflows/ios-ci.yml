@@ -1,6 +1,9 @@
 name: iOS CI
 
 on:
+  push:
+    branches: [ios-app]
+    paths: ['praanfit-ios/**', '.github/workflows/ios-ci.yml']
   pull_request:
     paths: ['praanfit-ios/**', '.github/workflows/ios-ci.yml']
   workflow_dispatch:
@@ -14,5 +17,13 @@ jobs:
         working-directory: praanfit-ios
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          set -o pipefail
           xcodebuild test -project praanfit-ios.xcodeproj -scheme praanfit-ios \
-            -destination "id=$device" CODE_SIGNING_ALLOWED=NO
+            -destination "id=$device" CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      # Full logs need a signed-in reader; annotations don't.
+      - name: Report errors
+        if: failure()
+        run: |
+          grep -E '(error:|error |Testing failed|\*\* [A-Z ]+ FAILED)' "$RUNNER_TEMP/build.log" | sort -u | head -40 |
+            awk '{ gsub(/%/, "%25"); out = out $0 "%0A" } END { print "::error title=Build errors::" out }'
