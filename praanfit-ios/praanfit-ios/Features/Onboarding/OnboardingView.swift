@@ -80,6 +80,7 @@ struct OnboardingView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.green)
+            .disabled(weight <= 0)
         }
     }
 
@@ -89,10 +90,13 @@ struct OnboardingView: View {
                 .font(.title2)
 
             VStack {
-                DatePicker("Bedtime", selection: timeBinding($sleepStart), displayedComponents: .hourAndMinute)
-                DatePicker("Wake up", selection: timeBinding($sleepEnd), displayedComponents: .hourAndMinute)
+                SleepTimeFields(start: $sleepStart, end: $sleepEnd)
             }
             .frame(maxWidth: 240)
+
+            Text("We won't send reminders during this time.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
 
             Button("Get Started") {
                 onboardingCompleted = true
@@ -101,24 +105,6 @@ struct OnboardingView: View {
             .tint(.green)
             .disabled(sleepStart == sleepEnd)
         }
-    }
-
-    /// Lets a DatePicker edit a time stored as minutes after midnight.
-    private func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
-        Binding(
-            get: {
-                Calendar.current.date(
-                    bySettingHour: minutes.wrappedValue / 60,
-                    minute: minutes.wrappedValue % 60,
-                    second: 0,
-                    of: Date()
-                ) ?? Date()
-            },
-            set: { date in
-                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
-                minutes.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-            }
-        )
     }
 }
 
