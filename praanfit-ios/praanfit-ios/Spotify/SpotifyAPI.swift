@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import SpotifyiOS
 import UIKit
 
 enum SpotifyConfig {
@@ -68,8 +69,51 @@ final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProvidin
 
     private var session: ASWebAuthenticationSession?
     private var refreshTask: Task<Void, Error>?
+    private var appLogin: SPTSessionManager?
+    private var appLoginContinuation: CheckedContinuation<Void, Error>?
 
+    /// Through the Spotify app when it's installed, where the user is already signed in.
+    /// Otherwise through Spotify's web page.
     func logIn() async throws {
+        let manager = SPTSessionManager(
+            configuration: SPTConfiguration(clientID: SpotifyConfig.clientID, redirectURL: SpotifyConfig.redirectURL),
+            delegate: self
+        )
+        if manager.isSpotifyAppInstalled {
+            try await logInWithApp(manager)
+        } else {
+            try await logInOnWeb()
+        }
+    }
+
+    private func logInWithApp(_ manager: SPTSessionManager) async throws {
+        // Coming back from Spotify without answering reports nothing, so a new tap ends the old attempt.
+        finishAppLogin(.failure(CancellationError()))
+        appLogin = manager
+        try await withCheckedThrowingContinuation { continuation in
+            appLoginContinuation = continuation
+            // Must match `SpotifyConfig.scopes`.
+            manager.initiateSession(
+                with: [.playlistModifyPublic, .userReadPrivate, .appRemoteControl],
+                options: .default,
+                campaign: nil
+            )
+        }
+    }
+
+    /// The redirect back from the Spotify app after logging in. False if no login is waiting for it.
+    func handleLogin(url: URL) -> Bool {
+        guard appLoginContinuation != nil, let appLogin else { return false }
+        return appLogin.application(UIApplication.shared, open: url, options: [:])
+    }
+
+    private func finishAppLogin(_ result: Result<Void, Error>) {
+        appLoginContinuation?.resume(with: result)
+        appLoginContinuation = nil
+        appLogin = nil
+    }
+
+    private func logInOnWeb() async throws {
         let verifier = Self.randomVerifier()
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
         let state = UUID().uuidString
@@ -248,6 +292,25 @@ final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProvidin
     private static func randomVerifier() -> String {
         var generator = SystemRandomNumberGenerator()
         return Data((0..<48).map { _ in UInt8.random(in: .min ... .max, using: &generator) }).base64URL
+    }
+}
+
+extension SpotifyAPI: SPTSessionManagerDelegate {
+    nonisolated func sessionManager(manager: SPTSessionManager, didInitiate session: SPTSession) {
+        let access = session.accessToken
+        let refresh = session.refreshToken
+        Task { @MainActor in
+            Keychain.write(Self.accessKey, access)
+            Keychain.write(Self.refreshKey, refresh)
+            finishAppLogin(.success(()))
+        }
+    }
+
+    nonisolated func sessionManager(manager: SPTSessionManager, didFailWith error: Error) {
+        let reason = error.localizedDescription
+        Task { @MainActor in
+            finishAppLogin(.failure(SpotifyError.login("Spotify login failed: \(reason)")))
+        }
     }
 }
 
