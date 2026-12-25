@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,9 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
             confirmButton = { TextButton(onClick = { editingSleep = false }) { Text("Done") } }
         )
     }
+
+    // Only a reminder that is on needs the full-screen permission.
+    SideEffect { setup.fullScreenWanted = reminders.any { it.enabled && it.fullScreen } }
 
     editing?.let { reminder ->
         IntervalDialog(
@@ -120,7 +125,14 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
                         viewModel.toggleReminder(reminder.jobType, it)
                         if (it) setup.onReminderTurnedOn()
                     },
-                    onEditInterval = { editing = reminder }
+                    onEditInterval = { editing = reminder },
+                    onFullScreen = {
+                        viewModel.setFullScreen(reminder.jobType, it)
+                        if (it && reminder.enabled) {
+                            setup.fullScreenWanted = true
+                            setup.onReminderTurnedOn()
+                        }
+                    }
                 )
             }
         }
@@ -131,7 +143,8 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
 private fun ReminderCard(
     state: ReminderState,
     onToggle: (Boolean) -> Unit,
-    onEditInterval: () -> Unit
+    onEditInterval: () -> Unit,
+    onFullScreen: (Boolean) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -170,17 +183,24 @@ private fun ReminderCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                AssistChip(
-                    onClick = onEditInterval,
-                    label = { Text(formatInterval(state.intervalMinutes)) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Change interval",
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
+                Column {
+                    AssistChip(
+                        onClick = onEditInterval,
+                        label = { Text(formatInterval(state.intervalMinutes)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Change interval",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                    FilterChip(
+                        selected = state.fullScreen,
+                        onClick = { onFullScreen(!state.fullScreen) },
+                        label = { Text("Full screen") }
+                    )
+                }
             }
 
             Switch(

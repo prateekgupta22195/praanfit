@@ -57,6 +57,11 @@ class ReminderSetup internal constructor(private val context: Context) {
         private set
     var batteryOk by mutableStateOf(true)
         private set
+    var fullScreenAllowed by mutableStateOf(true)
+        private set
+    /** True when a reminder that is on uses the full screen. */
+    var fullScreenWanted by mutableStateOf(false)
+    val fullScreenOk get() = !fullScreenWanted || fullScreenAllowed
     var collapsed by mutableStateOf(prefs.getBoolean(KEY_COLLAPSED, false))
         private set
 
@@ -64,11 +69,12 @@ class ReminderSetup internal constructor(private val context: Context) {
     internal var requestNotificationPermission: (fromUserTap: Boolean) -> Unit = {}
 
     val showsAlarmRow = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val needsAttention get() = !notificationsOk || !alarmsOk || !batteryOk
+    val needsAttention get() = !notificationsOk || !alarmsOk || !batteryOk || !fullScreenOk
 
     fun refresh() {
         notificationsOk = notificationsEnabled()
         alarmsOk = ReminderScheduler.canScheduleExact(context)
+        fullScreenAllowed = ReminderReceiver.canUseFullScreen(context)
         batteryOk = context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) ?: true
     }
@@ -154,12 +160,12 @@ fun ReminderSetupCard(setup: ReminderSetup) {
 
     if (collapsed) {
         TextButton(onClick = { setup.collapse(false) }) {
-            Text("Reminders may arrive late. Tap to fix.")
+            Text("Reminder setup is incomplete. Tap to fix.")
         }
         return
     }
 
-    val missing = listOf(setup.notificationsOk, setup.alarmsOk || !setup.showsAlarmRow, setup.batteryOk)
+    val missing = listOf(setup.notificationsOk, setup.alarmsOk || !setup.showsAlarmRow, setup.batteryOk, setup.fullScreenOk)
         .count { !it }
 
     Card(
@@ -212,6 +218,17 @@ fun ReminderSetupCard(setup: ReminderSetup) {
                 reason = "Stops battery saving from delaying reminders. Pick PraanFit and choose \"Don't optimize\".",
                 onAllow = { openBatterySettings(context) }
             )
+
+            // Android 14+ only; older versions always allow it.
+            if (setup.fullScreenWanted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                SetupRow(
+                    done = setup.fullScreenAllowed,
+                    enabled = setup.notificationsOk,
+                    title = "Full-screen reminders",
+                    reason = "Lets reminders open over your lock screen. Without it they show as notifications.",
+                    onAllow = { openFullScreenSettings(context) }
+                )
+            }
 
             if (setup.notificationsOk) {
                 TextButton(
@@ -273,6 +290,17 @@ private fun openExactAlarmSettings(context: Context) {
         context,
         Intent(
             Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Uri.fromParts("package", context.packageName, null)
+        )
+    )
+}
+
+private fun openFullScreenSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    launchSettings(
+        context,
+        Intent(
+            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
             Uri.fromParts("package", context.packageName, null)
         )
     )

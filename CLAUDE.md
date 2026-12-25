@@ -45,6 +45,10 @@ Displays 4 health reminder cards:
 
 Each card shows an icon, title, description, interval, and an on/off toggle.
 
+Each card also has a "Full screen" option (off by default): the reminder opens over the lock
+screen like an alarm, with Done and Snooze 10 min, and rings for 30 seconds. Android only; if the
+phone is in use or the permission is missing, it shows as a notification.
+
 The sleep time is shown above the cards and can be changed there.
 
 #### 3. Videos Screen

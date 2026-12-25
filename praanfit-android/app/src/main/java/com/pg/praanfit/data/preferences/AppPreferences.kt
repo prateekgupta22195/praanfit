@@ -78,6 +78,15 @@ class AppPreferences @Inject constructor(
         context.dataStore.edit { it[intPreferencesKey("${job.jobName}_interval")] = intervalMinutes }
     }
 
+    fun getReminderFullScreen(job: JobType): Flow<Boolean> =
+        context.dataStore.data.map {
+            it[booleanPreferencesKey("${job.jobName}_full_screen")] ?: false
+        }
+
+    suspend fun setReminderFullScreen(job: JobType, fullScreen: Boolean) {
+        context.dataStore.edit { it[booleanPreferencesKey("${job.jobName}_full_screen")] = fullScreen }
+    }
+
     private object Keys {
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val GENDER = stringPreferencesKey("gender")

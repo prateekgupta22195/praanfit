@@ -24,12 +24,27 @@ object ReminderScheduler {
         setAlarm(context, jobType, nextTime(intervalMinutes))
     }
 
+    /** Saved apart from the countdown so it survives turning the reminder off and on. */
+    fun setFullScreen(context: Context, jobType: JobType, fullScreen: Boolean) {
+        alarms(context).edit().putBoolean(fullScreenKey(jobType), fullScreen).apply()
+    }
+
+    fun isFullScreen(context: Context, jobType: JobType): Boolean =
+        alarms(context).getBoolean(fullScreenKey(jobType), false)
+
+    /** Shows the reminder once more shortly, without moving its regular countdown. */
+    fun snooze(context: Context, jobType: JobType) {
+        setExactIfAllowed(context, nextTime(SNOOZE_MINUTES), snoozeIntent(context, jobType))
+    }
+
     fun cancel(context: Context, jobType: JobType) {
         alarms(context).edit()
             .remove(intervalKey(jobType))
             .remove(timeKey(jobType))
             .apply()
-        context.getSystemService(AlarmManager::class.java).cancel(pendingIntent(context, jobType))
+        val manager = context.getSystemService(AlarmManager::class.java)
+        manager.cancel(pendingIntent(context, jobType))
+        manager.cancel(snoozeIntent(context, jobType))
     }
 
     /** Saves the sleep time where alarms can read it, and moves pending alarms if it changed. */
@@ -70,6 +85,7 @@ object ReminderScheduler {
     suspend fun sync(context: Context, prefs: AppPreferences) {
         setSleepSchedule(context, prefs.sleepSchedule.first())
         JobType.entries.forEach { job ->
+            setFullScreen(context, job, prefs.getReminderFullScreen(job).first())
             if (prefs.getReminderEnabled(job).first()) {
                 val interval = prefs.getReminderInterval(job).first()
                 if (intervalOf(context, job) != interval) schedule(context, job, interval)
@@ -91,26 +107,37 @@ object ReminderScheduler {
     private fun setAlarm(context: Context, jobType: JobType, time: Long) {
         val awakeTime = sleepScheduleOf(context).nextAwakeTime(time)
         alarms(context).edit().putLong(timeKey(jobType), awakeTime).apply()
+        setExactIfAllowed(context, awakeTime, pendingIntent(context, jobType))
+    }
+
+    private fun setExactIfAllowed(context: Context, time: Long, intent: PendingIntent) {
         val manager = context.getSystemService(AlarmManager::class.java)
-        val intent = pendingIntent(context, jobType)
         if (canScheduleExact(context)) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, awakeTime, intent)
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
         } else {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, awakeTime, intent)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
         }
     }
 
-    private const val KEY_SLEEP_START = "sleep_start"
-    private const val KEY_SLEEP_END = "sleep_end"
-
     // The action keeps each reminder's PendingIntent separate.
     private fun pendingIntent(context: Context, jobType: JobType): PendingIntent =
+        broadcast(context, jobType.jobName)
+
+    private fun snoozeIntent(context: Context, jobType: JobType): PendingIntent =
+        broadcast(context, jobType.jobName + SNOOZE_SUFFIX)
+
+    private fun broadcast(context: Context, action: String): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             0,
-            Intent(context, ReminderReceiver::class.java).setAction(jobType.jobName),
+            Intent(context, ReminderReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+    const val SNOOZE_MINUTES = 10
+    const val SNOOZE_SUFFIX = ":snooze"
+    private const val KEY_SLEEP_START = "sleep_start"
+    private const val KEY_SLEEP_END = "sleep_end"
 
     private fun nextTime(intervalMinutes: Int): Long =
         System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(intervalMinutes.toLong())
@@ -119,6 +146,8 @@ object ReminderScheduler {
         context.getSharedPreferences("reminder_alarms", Context.MODE_PRIVATE)
 
     private fun intervalKey(jobType: JobType) = "${jobType.jobName}_interval"
+
+    private fun fullScreenKey(jobType: JobType) = "${jobType.jobName}_full_screen"
 
     private fun timeKey(jobType: JobType) = "${jobType.jobName}_time"
 }

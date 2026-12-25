@@ -20,7 +20,8 @@ import javax.inject.Inject
 data class ReminderState(
     val jobType: JobType,
     val enabled: Boolean,
-    val intervalMinutes: Int
+    val intervalMinutes: Int,
+    val fullScreen: Boolean
 )
 
 @HiltViewModel
@@ -31,8 +32,12 @@ class HomeViewModel @Inject constructor(
 
     val reminders: StateFlow<List<ReminderState>> = combine(
         JobType.entries.map { job ->
-            combine(prefs.getReminderEnabled(job), prefs.getReminderInterval(job)) { enabled, interval ->
-                ReminderState(job, enabled, interval)
+            combine(
+                prefs.getReminderEnabled(job),
+                prefs.getReminderInterval(job),
+                prefs.getReminderFullScreen(job)
+            ) { enabled, interval, fullScreen ->
+                ReminderState(job, enabled, interval, fullScreen)
             }
         }
     ) { it.toList() }
@@ -52,6 +57,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             prefs.setReminderEnabled(jobType, enabled)
             if (enabled) reschedule(jobType) else ReminderScheduler.cancel(context, jobType)
+        }
+    }
+
+    fun setFullScreen(jobType: JobType, fullScreen: Boolean) {
+        viewModelScope.launch {
+            prefs.setReminderFullScreen(jobType, fullScreen)
+            ReminderScheduler.setFullScreen(context, jobType, fullScreen)
         }
     }
 
