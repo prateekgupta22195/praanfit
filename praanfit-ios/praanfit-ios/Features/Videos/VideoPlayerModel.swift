@@ -1,4 +1,5 @@
 import Observation
+import Sentry
 import SwiftUI
 import WebKit
 
@@ -145,6 +146,12 @@ final class VideoPlayerModel: NSObject {
           <div id="player"></div>
           <script>
             function send(message) { window.webkit.messageHandlers.PraanFit.postMessage(message); }
+            // For finding out why a video doesn't start by itself.
+            function report(name, player) {
+              send({ log: name + ': state ' + player.getPlayerState() + ', muted ' + player.isMuted()
+                + ', asked muted \(muted), page ' + document.visibilityState
+                + ', size ' + window.innerWidth + 'x' + window.innerHeight });
+            }
             function onYouTubeIframeAPIReady() {
               window.player = new YT.Player('player', {
                 videoId: '\(videoID)',
@@ -155,7 +162,10 @@ final class VideoPlayerModel: NSObject {
                     if (\(muted)) event.target.mute();
                     event.target.playVideo();
                     send({ ready: true });
+                    setTimeout(function () { report('2s after ready', event.target); }, 2000);
                   },
+                  onStateChange: function (event) { report('state changed', event.target); },
+                  onAutoplayBlocked: function (event) { report('autoplay blocked', event.target); },
                   onError: function (event) { send({ error: event.data }); }
                 }
               });
@@ -175,6 +185,10 @@ final class VideoPlayerModel: NSObject {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             let body = message.body as? [String: Any]
+            if let log = body?["log"] as? String {
+                SentrySDK.logger.info("YouTube player \(log)")
+                return
+            }
             let ready = body?["ready"] as? Bool ?? false
             let error = (body?["error"] as? NSNumber)?.intValue
             MainActor.assumeIsolated { model?.receive(ready: ready, error: error) }
