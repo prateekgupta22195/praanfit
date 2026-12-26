@@ -7,14 +7,19 @@ private let spotifyGreen = Color(red: 0x1D / 255, green: 0xB9 / 255, blue: 0x54 
 struct PlaylistView: View {
     @Environment(SpotifyModel.self) private var spotify
     @State private var showStore = false
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationTitle("Workout Music")
                 .navigationDestination(for: SpotifyPlaylist.self) { SongListView(playlist: $0) }
         }
         .tint(spotifyGreen)
+        // An open song list would otherwise stay on top of the login button.
+        .onChange(of: spotify.loggedIn) { _, loggedIn in
+            if !loggedIn { path = NavigationPath() }
+        }
         // Connects right after login and on later visits. The button below is for retrying.
         .onAppear { spotify.connect() }
         .appStoreOverlay(isPresented: $showStore) {

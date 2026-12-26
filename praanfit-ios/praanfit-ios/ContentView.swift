@@ -32,8 +32,9 @@ struct ContentView: View {
                 // Picks up permissions changed in Settings.
                 Task { await ReminderScheduler.sync() }
                 spotify.reconnect()
+                player.resume()
             case .background:
-                player.pause()
+                player.suspend()
                 spotify.disconnect()
             default:
                 break

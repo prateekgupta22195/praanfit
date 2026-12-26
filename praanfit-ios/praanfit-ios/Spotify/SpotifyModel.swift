@@ -32,6 +32,17 @@ final class SpotifyModel: NSObject {
     override init() {
         super.init()
         loggedIn = api.isLoggedIn
+        api.onLogOut = { [weak self] in self?.loggedOut() }
+    }
+
+    private func loggedOut() {
+        loggedIn = false
+        wantsConnection = false
+        timeout?.cancel()
+        remote?.disconnect()
+        resetPlayback()
+        connection = .disconnected
+        playlists = .loading
     }
 
     func logIn() async {

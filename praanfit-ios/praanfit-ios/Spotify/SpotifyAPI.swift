@@ -62,6 +62,7 @@ final class SpotifyAPI: NSObject {
 
     var isLoggedIn: Bool { manager.session != nil }
     var accessToken: String? { manager.session?.accessToken }
+    var onLogOut: (() -> Void)?
 
     private var loginContinuation: CheckedContinuation<Void, Error>?
     private var renewContinuation: CheckedContinuation<Void, Error>?
@@ -100,6 +101,7 @@ final class SpotifyAPI: NSObject {
     func logOut() {
         manager.session = nil
         Keychain.write(Self.sessionKey, nil)
+        onLogOut?()
     }
 
     func renewIfExpired() async throws {

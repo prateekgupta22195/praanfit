@@ -20,6 +20,7 @@ final class VideoPlayerModel: NSObject {
     @ObservationIgnored private(set) var webView: WKWebView?
     // What the user last asked for, so a command sent before the player is ready isn't lost.
     @ObservationIgnored private var wantPlaying = true
+    @ObservationIgnored private var suspended = false
     @ObservationIgnored private var loadTimeout: Task<Void, Never>?
 
     /// YouTube identifies embedding apps by a Referer built from the application id.
@@ -49,6 +50,21 @@ final class VideoPlayerModel: NSObject {
     func pause() {
         wantPlaying = false
         run("pauseVideo")
+    }
+
+    /// The app went to the background.
+    func suspend() {
+        suspended = true
+        pause()
+    }
+
+    /// The app is back. The list video carries on; full screen waits for the user.
+    func resume() {
+        guard suspended else { return }
+        suspended = false
+        guard !expanded, videoID != nil else { return }
+        wantPlaying = true
+        run("playVideo")
     }
 
     func release() {

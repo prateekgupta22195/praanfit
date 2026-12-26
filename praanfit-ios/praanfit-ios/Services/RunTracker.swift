@@ -29,6 +29,7 @@ final class RunTracker: NSObject {
     private var lastLocation: CLLocation?
     private var distance = 0.0
     private var startWhenAllowed = false
+    private var runLimit: Task<Void, Never>?
 
     init(context: ModelContext) {
         self.context = context
@@ -65,10 +66,12 @@ final class RunTracker: NSObject {
     func stop() {
         guard isRunning else { return }
         isRunning = false
+        runLimit?.cancel()
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         pedometer.stopUpdates()
-        record?.endTime = Date()
+        // The app may have been suspended past the limit.
+        record?.endTime = min(Date(), startTime.addingTimeInterval(Self.maxRunSeconds))
         save()
         record = nil
     }
@@ -89,6 +92,10 @@ final class RunTracker: NSObject {
         record = newRecord
         save()
         isRunning = true
+        runLimit = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.maxRunSeconds))
+            if !Task.isCancelled { self?.stop() }
+        }
 
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
@@ -134,7 +141,6 @@ final class RunTracker: NSObject {
         record?.distanceMeters = distanceMeters
         // Saved as the run goes, so a killed app keeps what was recorded.
         if points.count % Self.savePointInterval == 1 { save() }
-        if Date().timeIntervalSince(startTime) > Self.maxRunSeconds { stop() }
     }
 
     private func save() {
