@@ -4,6 +4,7 @@ struct VideosView: View {
     @Environment(VideoPlayerModel.self) private var player
     @State private var state: LoadState<[Video]> = .loading
     @State private var playingID: String?
+    @State private var layout = FeedLayout()
 
     var body: some View {
         NavigationStack {
@@ -45,8 +46,14 @@ struct VideosView: View {
             .refreshable { await load() }
             .onPreferenceChange(CardFramesKey.self) { frames in
                 let height = viewport.size.height
-                Task { @MainActor in choose(frames, viewportHeight: height) }
+                Task { @MainActor in
+                    layout.frames = frames
+                    layout.height = height
+                    choose(frames, viewportHeight: height)
+                }
             }
+            // Coming back to the tab moves nothing, so the preference above doesn't fire.
+            .onAppear { choose(layout.frames, viewportHeight: layout.height) }
         }
     }
 
@@ -125,6 +132,12 @@ struct VideosView: View {
         playingID = video.id
         player.expand(video.id)
     }
+}
+
+/// Where the cards were last. A class, so that scrolling doesn't redraw the screen.
+private final class FeedLayout {
+    var frames: [String: CGRect] = [:]
+    var height: CGFloat = 0
 }
 
 private struct CardFramesKey: PreferenceKey {

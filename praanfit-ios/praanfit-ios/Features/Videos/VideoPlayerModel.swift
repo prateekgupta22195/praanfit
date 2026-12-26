@@ -132,9 +132,10 @@ final class VideoPlayerModel: NSObject {
             function onYouTubeIframeAPIReady() {
               window.player = new YT.Player('player', {
                 videoId: '\(videoID)',
-                playerVars: { autoplay: 1, playsinline: 1, origin: '\(origin)' },
+                playerVars: { autoplay: 1, mute: \(muted ? 1 : 0), playsinline: 1, origin: '\(origin)' },
                 events: {
                   onReady: function (event) {
+                    // iOS only autoplays muted video reliably, so `mute` is also set in playerVars.
                     if (\(muted)) event.target.mute();
                     event.target.playVideo();
                     send({ ready: true });
