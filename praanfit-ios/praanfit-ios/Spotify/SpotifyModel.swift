@@ -40,6 +40,8 @@ final class SpotifyModel: NSObject {
             try await api.logIn()
             loggedIn = true
             connect()
+        } catch is CancellationError {
+            // Replaced by a newer attempt.
         } catch {
             loginError = error.localizedDescription
         }
@@ -61,8 +63,8 @@ final class SpotifyModel: NSObject {
         connection = .connecting
         startTimeout()
         Task {
-            // The stored token is often an hour old by now.
-            try? await api.refresh()
+            // The stored token is often over an hour old by now.
+            try? await api.renewIfExpired()
             loggedIn = api.isLoggedIn
             guard wantsConnection, let token = api.accessToken else { return }
             let remote = makeRemote()
@@ -83,9 +85,9 @@ final class SpotifyModel: NSObject {
         }
     }
 
-    /// The redirect back from the Spotify app.
+    /// The redirect back from the Spotify app, after logging in or opening it to play.
     func handle(url: URL) {
-        guard url.scheme == SpotifyConfig.scheme, let remote else { return }
+        guard url.scheme == SpotifyConfig.scheme, !api.handleLogin(url: url), let remote else { return }
         let parameters = remote.authorizationParameters(from: url)
         if let token = parameters?[SPTAppRemoteAccessTokenKey] {
             remote.connectionParameters.accessToken = token
