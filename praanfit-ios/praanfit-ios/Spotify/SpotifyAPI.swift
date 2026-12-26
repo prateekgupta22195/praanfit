@@ -1,5 +1,3 @@
-import AuthenticationServices
-import CryptoKit
 import Foundation
 import SpotifyiOS
 import UIKit
@@ -8,7 +6,6 @@ enum SpotifyConfig {
     static let clientID = "41cfe6b5306840f28fc6f7c2fb515771"
     static let scheme = "com.pg.praanfit"
     static let redirectURL = URL(string: "com.pg.praanfit://callback")!
-    static let scopes = "playlist-modify-public user-read-private app-remote-control"
 }
 
 struct SpotifyPlaylist: Decodable, Identifiable, Hashable {
@@ -56,43 +53,36 @@ enum SpotifyError: LocalizedError {
     }
 }
 
-/// Spotify's web API and login (Authorization Code with PKCE: an app can't keep a client secret).
+/// Spotify's login (through the iOS SDK) and web API.
 @MainActor
-final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProviding {
-    private static let accessKey = "spotify.access"
-    private static let refreshKey = "spotify.refresh"
+final class SpotifyAPI: NSObject {
+    private static let sessionKey = "spotify.session"
     /// Capped, so a huge playlist doesn't mean dozens of requests.
     private static let maxSongs = 200
 
-    var isLoggedIn: Bool { Keychain.read(Self.refreshKey) != nil }
-    var accessToken: String? { Keychain.read(Self.accessKey) }
+    var isLoggedIn: Bool { manager.session != nil }
+    var accessToken: String? { manager.session?.accessToken }
 
-    private var session: ASWebAuthenticationSession?
-    private var refreshTask: Task<Void, Error>?
-    private var appLogin: SPTSessionManager?
-    private var appLoginContinuation: CheckedContinuation<Void, Error>?
+    private var loginContinuation: CheckedContinuation<Void, Error>?
+    private var renewContinuation: CheckedContinuation<Void, Error>?
+    private var renewTask: Task<Void, Error>?
 
-    /// Through the Spotify app when it's installed, where the user is already signed in.
-    /// Otherwise through Spotify's web page.
+    /// Without a token swap URL the SDK uses PKCE, so no server or client secret is needed.
+    private lazy var manager: SPTSessionManager = {
+        let configuration = SPTConfiguration(clientID: SpotifyConfig.clientID, redirectURL: SpotifyConfig.redirectURL)
+        // Starts the Spotify app playing during login, so App Remote can connect without a second switch to it.
+        configuration.playURI = ""
+        let manager = SPTSessionManager(configuration: configuration, delegate: self)
+        manager.session = Self.storedSession()
+        return manager
+    }()
+
+    /// The SDK uses the Spotify app when it's installed, and Spotify's web page otherwise.
     func logIn() async throws {
-        let manager = SPTSessionManager(
-            configuration: SPTConfiguration(clientID: SpotifyConfig.clientID, redirectURL: SpotifyConfig.redirectURL),
-            delegate: self
-        )
-        if manager.isSpotifyAppInstalled {
-            try await logInWithApp(manager)
-        } else {
-            try await logInOnWeb()
-        }
-    }
-
-    private func logInWithApp(_ manager: SPTSessionManager) async throws {
         // Coming back from Spotify without answering reports nothing, so a new tap ends the old attempt.
-        finishAppLogin(.failure(CancellationError()))
-        appLogin = manager
+        finishLogin(.failure(CancellationError()))
         try await withCheckedThrowingContinuation { continuation in
-            appLoginContinuation = continuation
-            // Must match `SpotifyConfig.scopes`.
+            loginContinuation = continuation
             manager.initiateSession(
                 with: [.playlistModifyPublic, .userReadPrivate, .appRemoteControl],
                 options: .default,
@@ -103,122 +93,54 @@ final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProvidin
 
     /// The redirect back from the Spotify app after logging in. False if no login is waiting for it.
     func handleLogin(url: URL) -> Bool {
-        guard appLoginContinuation != nil, let appLogin else { return false }
-        return appLogin.application(UIApplication.shared, open: url, options: [:])
-    }
-
-    private func finishAppLogin(_ result: Result<Void, Error>) {
-        appLoginContinuation?.resume(with: result)
-        appLoginContinuation = nil
-        appLogin = nil
-    }
-
-    private func logInOnWeb() async throws {
-        let verifier = Self.randomVerifier()
-        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
-        let state = UUID().uuidString
-
-        var components = URLComponents(string: "https://accounts.spotify.com/authorize")!
-        components.queryItems = [
-            URLQueryItem(name: "client_id", value: SpotifyConfig.clientID),
-            URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "redirect_uri", value: SpotifyConfig.redirectURL.absoluteString),
-            URLQueryItem(name: "scope", value: SpotifyConfig.scopes),
-            URLQueryItem(name: "code_challenge_method", value: "S256"),
-            URLQueryItem(name: "code_challenge", value: challenge),
-            URLQueryItem(name: "state", value: state),
-        ]
-        let authorizeURL = components.url!
-
-        let callback: URL = try await withCheckedThrowingContinuation { continuation in
-            let session = ASWebAuthenticationSession(
-                url: authorizeURL, callbackURLScheme: SpotifyConfig.scheme
-            ) { url, error in
-                if let url {
-                    continuation.resume(returning: url)
-                } else {
-                    continuation.resume(throwing: error ?? SpotifyError.login("Spotify login was not completed"))
-                }
-            }
-            session.presentationContextProvider = self
-            self.session = session
-            if !session.start() {
-                continuation.resume(throwing: SpotifyError.login("Couldn't open Spotify login"))
-            }
-        }
-        session = nil
-
-        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        guard items.first(where: { $0.name == "state" })?.value == state,
-              let code = items.first(where: { $0.name == "code" })?.value
-        else {
-            let reason = items.first(where: { $0.name == "error" })?.value ?? "no code returned"
-            throw SpotifyError.login("Spotify login failed: \(reason)")
-        }
-        try await requestToken([
-            "grant_type": "authorization_code",
-            "code": code,
-            "redirect_uri": SpotifyConfig.redirectURL.absoluteString,
-            "code_verifier": verifier,
-        ])
-    }
-
-    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated {
-            UIApplication.shared.connectedScenes
-                .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-                .first ?? ASPresentationAnchor()
-        }
+        guard loginContinuation != nil else { return false }
+        return manager.application(UIApplication.shared, open: url, options: [:])
     }
 
     func logOut() {
-        Keychain.write(Self.accessKey, nil)
-        Keychain.write(Self.refreshKey, nil)
+        manager.session = nil
+        Keychain.write(Self.sessionKey, nil)
+    }
+
+    func renewIfExpired() async throws {
+        if manager.session?.isExpired == true { try await renew() }
     }
 
     /// One at a time: Spotify replaces the refresh token on use, so a second request with the
-    /// old one would be rejected and log the user out.
-    func refresh() async throws {
-        if let refreshTask { return try await refreshTask.value }
-        let task = Task { try await performRefresh() }
-        refreshTask = task
-        defer { refreshTask = nil }
+    /// old one would be rejected.
+    private func renew() async throws {
+        if let renewTask { return try await renewTask.value }
+        let task: Task<Void, Error> = Task {
+            guard manager.session != nil else { throw SpotifyError.notLoggedIn }
+            try await withCheckedThrowingContinuation { continuation in
+                renewContinuation = continuation
+                manager.renewSession()
+            }
+        }
+        renewTask = task
+        defer { renewTask = nil }
         try await task.value
     }
 
-    private func performRefresh() async throws {
-        guard let refreshToken = Keychain.read(Self.refreshKey) else { throw SpotifyError.notLoggedIn }
-        do {
-            try await requestToken(["grant_type": "refresh_token", "refresh_token": refreshToken])
-        } catch SpotifyError.http(400) {
-            // A rejected refresh token means logging in again.
-            logOut()
-            throw SpotifyError.notLoggedIn
-        }
+    private func save(_ session: SPTSession) {
+        manager.session = session
+        let data = try? NSKeyedArchiver.archivedData(withRootObject: session, requiringSecureCoding: true)
+        Keychain.write(Self.sessionKey, data?.base64EncodedString())
     }
 
-    private struct Token: Decodable {
-        let access_token: String
-        let refresh_token: String?
+    private static func storedSession() -> SPTSession? {
+        guard let text = Keychain.read(sessionKey), let data = Data(base64Encoded: text) else { return nil }
+        return try? NSKeyedUnarchiver.unarchivedObject(ofClass: SPTSession.self, from: data)
     }
 
-    private func requestToken(_ fields: [String: String]) async throws {
-        var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
-        request.httpMethod = "POST"
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-._~")
-        request.httpBody = fields.merging(["client_id": SpotifyConfig.clientID]) { $1 }
-            .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }
-            .joined(separator: "&")
-            .data(using: .utf8)
+    private func finishLogin(_ result: Result<Void, Error>) {
+        loginContinuation?.resume(with: result)
+        loginContinuation = nil
+    }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw SpotifyError.http(status) }
-        let token = try JSONDecoder().decode(Token.self, from: data)
-        Keychain.write(Self.accessKey, token.access_token)
-        if let refresh = token.refresh_token { Keychain.write(Self.refreshKey, refresh) }
+    private func finishRenewal(_ result: Result<Void, Error>) {
+        renewContinuation?.resume(with: result)
+        renewContinuation = nil
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [String: String], retried: Bool = false) async throws -> T {
@@ -231,7 +153,13 @@ final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProvidin
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 && !retried {
-            try await refresh()
+            do {
+                try await renew()
+            } catch let error where !Self.isNetworkError(error) {
+                // Spotify just answered, so it's the login that was rejected, not the network.
+                logOut()
+                throw SpotifyError.notLoggedIn
+            }
             return try await get(path, query, retried: true)
         }
         guard status == 200 else { throw SpotifyError.http(status) }
@@ -289,36 +217,36 @@ final class SpotifyAPI: NSObject, ASWebAuthenticationPresentationContextProvidin
         return songs
     }
 
-    private static func randomVerifier() -> String {
-        var generator = SystemRandomNumberGenerator()
-        return Data((0..<48).map { _ in UInt8.random(in: .min ... .max, using: &generator) }).base64URL
+    private static func isNetworkError(_ error: Error) -> Bool {
+        let error = error as NSError
+        let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        return error.domain == NSURLErrorDomain || underlying?.domain == NSURLErrorDomain
     }
 }
 
 extension SpotifyAPI: SPTSessionManagerDelegate {
     nonisolated func sessionManager(manager: SPTSessionManager, didInitiate session: SPTSession) {
-        let access = session.accessToken
-        let refresh = session.refreshToken
         Task { @MainActor in
-            Keychain.write(Self.accessKey, access)
-            Keychain.write(Self.refreshKey, refresh)
-            finishAppLogin(.success(()))
+            save(session)
+            finishLogin(.success(()))
         }
     }
 
+    nonisolated func sessionManager(manager: SPTSessionManager, didRenew session: SPTSession) {
+        Task { @MainActor in
+            save(session)
+            finishRenewal(.success(()))
+        }
+    }
+
+    /// Reports a failed login or a failed renewal.
     nonisolated func sessionManager(manager: SPTSessionManager, didFailWith error: Error) {
-        let reason = error.localizedDescription
         Task { @MainActor in
-            finishAppLogin(.failure(SpotifyError.login("Spotify login failed: \(reason)")))
+            if renewContinuation != nil {
+                finishRenewal(.failure(error))
+            } else {
+                finishLogin(.failure(SpotifyError.login("Spotify login failed: \(error.localizedDescription)")))
+            }
         }
-    }
-}
-
-private extension Data {
-    var base64URL: String {
-        base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
     }
 }

@@ -63,8 +63,8 @@ final class SpotifyModel: NSObject {
         connection = .connecting
         startTimeout()
         Task {
-            // The stored token is often an hour old by now.
-            try? await api.refresh()
+            // The stored token is often over an hour old by now.
+            try? await api.renewIfExpired()
             loggedIn = api.isLoggedIn
             guard wantsConnection, let token = api.accessToken else { return }
             let remote = makeRemote()
